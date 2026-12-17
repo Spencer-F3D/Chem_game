@@ -10,8 +10,8 @@
 
 | 項目 | 內容 |
 |---|---|
-| 專案名 | 鍵界 Bond Quest（`package.json`: `bond-quest` **v1.0.2**, private, ESM, Node ≥18） |
-| 版本號 | **v1.0.2**（`V主.次.修`；每次改動都遞增，規則見 §11） |
+| 專案名 | 鍵界 Bond Quest（`package.json`: `bond-quest` **v1.0.3**, private, ESM, Node ≥18） |
+| 版本號 | **v1.0.3**（`V主.次.修`；每次改動都遞增，規則見 §11） |
 | 類型 | 單檔、離線、靜態網頁 3D 化學學習遊戲（Three.js + WebGL，Genshin 式動作/獎勵循環） |
 | 學科 | 化學鍵：離子鍵 / 共價鍵 / 金屬鍵、點與叉（dot-and-cross）圖、迷思概念 |
 | 語言 | 玩家可見文字**全英文**（`data.js` 的 `{en, zh}` 只是資料，render 層只讀 `.en`） |
@@ -153,7 +153,7 @@ preview.html / swords.html   獨立模型/粒子預覽頁
 
 | 路径 | 內容 | 可否刪除 |
 |---|---|---|
-| `index.html` (2.1 MB) | `build.py` 最新產物，本機預覽用；`<head>` 含 `build:` 時間、`src:` 戳記與 `ver: 1.0.2` | 可重建 |
+| `index.html` (2.1 MB) | `build.py` 最新產物，本機預覽用；`<head>` 含 `build:` 時間、`src:` 戳記與 `ver: 1.0.3` | 可重建 |
 | `site/index.html` | CI 上傳的 Pages 產物 | 可重建 |
 | `dist/` (4 檔) | `npm run upload` 產生的上傳包；`version.json` 含 `appVersion` 與建置戳記。`build.py` 不會更新它 | 可重建 |
 
@@ -171,10 +171,10 @@ dev/
 │   │             簡報截圖、角色多角度、指南 PDF 頁與插圖
 ├── godot/        Godot 移植原型（415 檔 / 3.47 GiB）與可執行檔；非交付物
 ├── scratch/     一次性腳本與瀏覽器臨時檔
-│   ├── scripts/  332 個 `_qa-*.js`、86 個 `_dbg-*`、28 個 `_probe*` 等舊探針
+│   ├── scripts/  332 個 `_qa-*.js`、86 個 `_dbg-*`、28 個 `_probe*` 等舊探針，以及 `_redesign.py`／`_sheet*.py`／`guidelines_extract.py` 等零散草稿
 │   ├── chrome/   6 個 `.chrome-probe*` 臨時 profile
 │   └── tmp/      `.tmp-*`、組織腳本、`.runtime/`、`__pycache__/`
-├── patches/      71 個 `_patch*.py` 一次性字串補丁
+├── patches/      71 個 `_patch*.py` 與 `_enemy_patch*.py` 一次性字串補丁
 ├── debug/        `pages/` 除錯頁、`tests/` 舊 pygame `test_telemetry.py`
 ├── content-drafts/ 雙語問答txt、渲染稿、靜態 diagrams HTML、回饋草稿
 └── backup/       `_live.html` 舊線上快照、`.tmp-stash-backup/` stash 備份
@@ -282,7 +282,7 @@ npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 
 ## 11. 版本號規則（V主.次.修）
 
-現行版本：**v1.0.2**（2026-12-18 工作區整理；v1.0.1 為遷移版本）。
+現行版本：**v1.0.3**（2026-12-18 補齊零散 Python 草稿；v1.0.2 為首次工作區整理，v1.0.1 為遷移版本）。
 
 唯一來源是 [`package.json`](package.json) 的 `version`。格式 `V主.次.修`（語義化版本）：
 
@@ -295,9 +295,9 @@ npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 | 顯示位置 | 來源／機制 |
 |---|---|
 | `package.json` | `version` 欄位（改這裡） |
-| HTML `<head>` | `build.py` 注入 `<!-- build: … | ver: 1.0.1 -->` |
+| HTML `<head>` | `build.py` 注入 `<!-- build: … | ver: 1.0.3 -->` |
 | `<meta name="application-version">` | `_src/template.html` 的 `__BQ_VERSION__`，由 `build.py` 取代 |
-| 開始畫面 | `#appVersion`（`v1.0.2`，玩家可見） |
+| 開始畫面 | `#appVersion`（`v1.0.3`，玩家可見） |
 | `dist/version.json` / `site/version.json` | `npm run upload` 寫入 `appVersion` |
-| `npm run status` | 印出 `專案版本 v1.0.2` |
+| `npm run status` | 印出 `專案版本 v1.0.3` |
 | 本文件與 [`AGENTS.md`](AGENTS.md) | §0／§1 的版本行 |
