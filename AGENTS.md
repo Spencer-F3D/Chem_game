@@ -18,7 +18,7 @@
 8. **沒有雲端/帳號。** 雲端層已於 2026-12-12 移除；`docs/Cloud-Auth.md` 只是歷史。不要把進度寫到伺服器、不要引入登入流程。
 9. **不要清理使用者的暫存檔，除非明確要求。** `dev/` 內數百個 `_qa-*`/`_dbg-*`/`_patch*.py`/`QA/`/`QC/` 等是使用者的工作痕跡；可讀、可忽略，但不要在「順手整理」時刪除。要清理先得到明確指示，並先確認有價值的結論已進文件。
 10. **不要信任過期文件。** `README-Codex.md` 的 verify 120/120、`build.py` 的 `CLOUD` placeholder、`bq_tut_v1`、重建報告的 66 化合物/9 verify/22-27-17 分布、Debug 報告的「9 個不可達」都已過期。以原始碼與本次 verify 輸出為準（詳見 §7）。
-11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v1.0.3**）。
+11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v1.0.4**）。
 
 ---
 
@@ -80,7 +80,7 @@ swords.html / 1st Term F4E Interdisciplinary Project Guidelines.docx
 index.html / site/index.html / dist/（輸出或上傳包）
 dev/artifacts/     QA/ QC/ logs/ screenshots/ shots/ pdfcheck/ guidelines_imgs/ root-png/
 dev/godot/         移植原型與可執行檔
-dev/scratch/       一次性舊探針與零散 `_*.py` 草稿（scripts/）、chrome profile（chrome/）、tmp/
+dev/scratch/       一次性舊探針與零散 `_*.py`／`_shots.ps1`／`_smoke-pre.js` 草稿（scripts/）、chrome profile（chrome/）、tmp/
 dev/patches/       _patch*.py 與 _enemy_patch*.py 補丁
 dev/debug/         除錯頁（pages/）與舊 pygame 測試（tests/）
 dev/content-drafts/ 雙語草稿、渲染稿、靜態 diagrams
