@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="application-version" content="__BQ_VERSION__">
+<title>Bond Quest — Chemical Bonding Open World</title>
+<!-- The site is served from a /Chem_game/ subpath, so the browser's implicit
+     request for /favicon.ico always 404s. An inline icon settles it without a
+     second file to deploy. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1f1a'/%3E%3Ccircle cx='11' cy='16' r='4.4' fill='%235fd0a8'/%3E%3Ccircle cx='21' cy='16' r='4.4' fill='%237fe3c4'/%3E%3Crect x='11' y='14.7' width='10' height='2.6' fill='%237fe3c4'/%3E%3C/svg%3E">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+<div id="tpFade"></div>
+<!-- The one scrim every announcement shares. It is a sibling of #hud, not a
+     child, because the HUD is what it has to dim: a veil inside the HUD would
+     paint under the panels it is meant to push back. One element, one body
+     class (`scrim-on`), so a second announcement can never invent a second
+     scrim with a slightly different black. -->
+<div id="scrim" aria-hidden="true"></div>
+
+<div id="hud">
+  <!-- Two groups, not ten loose boxes. A wrapping context per group means the
+       row can break BETWEEN readings and actions but never strands one button
+       on a row of its own (measured before: helpBtn + moreBtn alone at y=64,
+       1152x720). Read-out order never changes; the action group always sits at
+       the right end of whatever row it lands on. -->
+  <div id="topbar">
+    <div class="tbGroup tbReads">
+      <div class="pill" id="zoneLabel">Ionic Plains</div>
+      <div class="pill" id="counterPill"><b id="counterNum">0</b> / <b id="counterTotal">9</b></div>
+      <div class="pill" id="timerPill">00:00</div>
+      <div class="pill" id="scorePill" title="Unlock XP from combat and chemistry"><span class="pico">⚡</span> XP <b id="scoreNum">0</b></div>
+      <div class="pill" id="goldPill"><span class="pico">◉</span> <b id="goldNum">0</b></div>
+      <div class="pill" id="streakPill" title="Consecutive correct chemistry answers"><span class="pico">🔥</span> <b id="streakNum">0</b> <span id="streakMul">×1.0</span></div>
+      <div class="pill hudSecondary" id="weaponPill"><span class="pico">⚔</span> <b id="weaponName">Bond Blade</b></div>
+      <div class="pill hudSecondary" id="charPill" title="Active character · role · squad"><span class="pico">☻</span> <b id="charName">Elara</b> <span id="charRole"></span></div>
+    </div>
+    <div class="tbGroup tbActs">
+      <button class="iconBtn labBtn" id="labBtn" title="Open the next chemistry challenge">Chem Lab</button>
+      <button class="iconBtn" id="mapBtn" title="World map (M)">⌖</button>
+      <!-- P0: the right-hand panel has to be collapsible, not merely moved out
+           of the bar's way. The minimap is a fixed 240 px overlay that takes
+           7.3% of a 1024x768 window and, before this, could not be dismissed at
+           all. The toggle goes in the action cluster rather than next to the
+           map for a structural reason: the cluster is a flex child, so it
+           reflows with the bar for free, while a button pinned to the map would
+           have to repeat the map's anchor at every place the map re-anchors
+           (top:14px, --hudTop, the tutorial's 120px/96px, the touch layout,
+           intro-trial). -->
+      <button class="iconBtn" id="mapFoldBtn" title="Show/hide the minimap"
+              aria-expanded="true" aria-controls="minimap">⊟</button>
+      <button class="iconBtn" id="helpBtn" title="How to play">?</button>
+      <button class="iconBtn moreBtn" id="moreBtn" title="More" aria-haspopup="true" aria-expanded="false">⋯</button>
+    </div>
+    <!-- The five buttons below were five more glyphs in the same row, which is
+         how a beginner ended up looking at thirteen unlabelled icons and two
+         ellipsised readouts. They keep their ids and handlers; they now live in
+         a labelled menu, so each one says what it does in words. -->
+    <div id="moreMenu" class="moreMenu" hidden>
+      <button class="moreItem" id="charBtn" title="Switch character (C)"><span class="moreGlyph">☻</span><span class="moreLabel" data-more="char">Character</span><span class="moreKey">C</span></button>
+      <button class="moreItem" id="glossaryBtn" title="Glossary"><span class="moreGlyph">Aa</span><span class="moreLabel" data-more="glossary">Glossary</span></button>
+      <button class="moreItem" id="exportBtn" title="Export data"><span class="moreGlyph">↓</span><span class="moreLabel" data-more="export">Export data</span></button>
+      <button class="moreItem" id="muteBtn" title="Sound on/off"><span class="moreGlyph" id="muteGlyph">🔊</span><span class="moreLabel" data-more="mute">Sound</span></button>
+      <div class="moreDivider"></div>
+      <button class="moreItem" id="dailyBtn" title="Daily 3-question set · double rewards"><span class="moreGlyph">☀</span><span class="moreLabel" data-more="daily">Daily drill</span><span class="moreBadge" id="dailyBadge">0/3</span></button>
+      <button class="moreItem" id="reviewBtn" title="Practise the steps you got wrong"><span class="moreGlyph">↻</span><span class="moreLabel" data-more="review">Review mistakes</span><span class="moreBadge" id="reviewBadge">0</span></button>
+      <button class="moreItem" id="indexBtn" title="Compound index — what you can explain"><span class="moreGlyph">▦</span><span class="moreLabel" data-more="index">Compound index</span><span class="moreBadge" id="indexBadge">0</span></button>
+      <button class="moreItem" id="gachaBtn" title="Companion draw · one charge per 2 challenges"><span class="moreGlyph">✦</span><span class="moreLabel" data-more="gacha">Companion draw</span><span class="moreBadge" id="gachaBadge"></span></button>
+    </div>
+  </div>
+
+  <!-- Kid-friendly step banner: WALK → PRESS E → done -->
+  <div id="bigHint" class="bh">
+    <div class="bhStep">🎮 TRAINING · STEP 1 OF 5</div>
+    <div class="bhKeys"></div>
+    <div class="bhText">HOLD  W  TO WALK</div>
+    <div class="bhChem"><b class="bhChemTag"></b><span class="bhChemLine"></span></div>
+    <div class="bhSub">Hold W to walk 4 metres. The progress bar fills as you move.</div>
+    <div class="bhLoop" hidden>
+      <span class="bhLoopChip" data-lo="0">Elements</span>
+      <span class="bhLoopChip" data-lo="1">Electrons</span>
+      <span class="bhLoopChip" data-lo="2">Bond type</span>
+      <span class="bhLoopChip" data-lo="3">Pairs</span>
+      <span class="bhLoopChip" data-lo="4">Structure</span>
+    </div>
+    <div class="bhBar"><i id="bhFill"></i></div>
+    <button class="bhSkip" id="bhSkip" type="button">Skip tutorial &middot; Esc</button>
+  </div>
+
+  <div id="trialHud" aria-live="polite">
+    <div class="trialTop"><span class="trialKicker">BOND TRIAL</span><span id="trialTimer">0:00</span></div>
+    <div class="trialPips">
+      <span class="trialPip ionic" data-trial="ionic"><i></i><b>Ionic</b></span>
+      <span class="trialPip covalent" data-trial="covalent"><i></i><b>Covalent</b></span>
+      <span class="trialPip metallic" data-trial="metallic"><i></i><b>Metallic</b></span>
+    </div>
+    <div id="trialGoal">Run through all 3 electron motes</div>
+    <!-- The goal says WHAT to do; nothing said HOW. A beginner read "Defeat the
+         ionic, covalent and metallic bond enemies" and had no attack button, no
+         key hint and no reason to guess that the mouse button does it. This line
+         is the one instruction the trial actually needs, and it is shown only
+         while the trial runs. -->
+    <div id="trialHow" class="trialHow"><kbd>Click once</kbd> to lock the mouse, then <kbd>J</kbd> or <kbd>left click</kbd> to attack · <kbd>Shift</kbd> to dodge</div>
+    <!-- A trial the player cannot leave is a gate, not a tutorial. Escape is
+         already bound to releasing the pointer lock, so it cannot also mean
+         "abandon"; this is the visible way out. -->
+    <button id="trialSkipBtn" type="button">Skip the trial</button>
+    <button id="trialContinueBtn" type="button">Enter Chem Lab</button>
+    <!-- The gold button is the only way forward and it is a mouse target; the
+         same action also fires on Enter (game.js:9675). Players who finish the
+         trial keep reaching for the keyboard, so the key is printed beside the
+         button instead of being left to be discovered. -->
+    <span id="trialEnterHint" class="trialEnterHint"></span>
+  </div>
+
+  <!-- Boss health readout: only visible while a live boss is nearby. -->
+  <div id="bossHud" aria-live="polite">
+    <div class="bossTop">
+      <span class="bossKicker" id="bossKicker">BOND GUARDIAN</span>
+      <span class="bossFamily" id="bossFamily">IONIC</span>
+    </div>
+    <div class="bossName" id="bossName">Ionic Golem</div>
+    <div class="bossTell" id="bossTell"></div>
+    <div class="bossBar"><i id="bossFill"></i><b id="bossCast"></b></div>
+    <div class="bossFoot"><span id="bossHpText">330 / 330</span><span id="bossState">IDLE</span></div>
+  </div>
+
+  <div id="questPanel">
+    <div class="qpHead">
+      <span class="qpTitle" id="qpTitle">MISSIONS</span>
+      <span class="qpProg"><b id="qpDone">0</b>/<b id="qpTotal">9</b></span>
+      <button class="qpIcon" id="qpBeaconBtn" title="Objective marker settings">◈</button>
+      <button class="qpFold" id="qpFoldBtn" title="Collapse quest panel" aria-label="Collapse quest panel" aria-expanded="true">
+        <span class="qpFoldChev">‹</span><em id="qpFoldLabel">Hide</em>
+      </button>
+    </div>
+
+    <div class="qpCur">
+      <div class="qpLead">
+        <div class="qpArt" id="qpArt" aria-hidden="true"></div>
+        <div class="qpLeadText">
+          <div class="qpTag" id="qpTag">CURRENT OBJECTIVE</div>
+          <div class="qpName" id="qpName">—</div>
+          <div class="qpSubRow">
+            <span class="qpChip" id="qpChip">Quiz</span>
+            <span class="qpRole" id="qpRole"></span>
+          </div>
+        </div>
+      </div>
+      <div class="qpDesc" id="qpDesc">—</div>
+      <div class="qpMeta">
+        <span class="qpArrow" id="qpArrow">▲</span>
+        <span class="qpDist" id="qpDist">—</span>
+        <span class="qpBear" id="qpBear"></span>
+      </div>
+      <div class="qpBar"><i id="qpBarFill" style="width:0%"></i></div>
+      <div class="qpStep" id="qpStep"></div>
+      <div class="qpEta" id="qpEta"></div>
+    </div>
+
+    <button class="qpToggle" id="qpToggle"><span id="qpToggleLabel">Quest list</span> <span id="qpCaret">▾</span></button>
+    <div class="qpList" id="qpList"></div>
+    <!-- One row, three verbs. These used to be three separate full-width
+         blocks - a "Take me there" bar inside the objective card plus a
+         Map/Warp pair below the list - so the panel spent 96 px of a 280 px
+         column on controls and the text had to fight the buttons for the
+         remaining space. They are the same three actions a player takes on a
+         quest, so they share one row: the teleport keeps the width because it
+         is the primary verb, and Map/Warp shrink to their glyphs because
+         their keycaps already live in the tooltip and in the H hint. -->
+    <div class="qpBtnRow">
+      <button class="qpGo" id="qpGoBtn" title="Teleport to the current objective">Take me there <kbd>G</kbd></button>
+      <button class="qpMapBtn" id="qpMapBtn" title="World map (M)" aria-label="World map (M)"><span id="qpMapLabel">Map</span></button>
+      <button class="qpMapBtn" id="qpWpBtn" title="Waypoints (T)" aria-label="Waypoints (T)"><span id="qpWpLabel">Warp</span></button>
+    </div>
+  </div>
+
+  <button id="qpTab" class="qpTab" aria-label="Expand quest panel" aria-expanded="false">
+    <span class="qpTabIcon">▤</span>
+    <span class="qpTabText" id="qpTabText">Quests</span>
+    <span class="qpTabProg"><b id="qpTabDone">0</b>/<b id="qpTabTotal">9</b></span>
+    <span class="qpTabArrow">›</span>
+  </button>
+
+  <canvas id="minimap" width="360" height="360"></canvas>
+
+  <div id="prompt">Press <kbd>E</kbd> to interact</div>
+  <!-- One hint, not two. This used to carry a full eight-control list as
+       `.chFull` with this short form demoted to narrow screens; the list restated
+       what the tutorial teaches and the H guide spells out in full, and it
+       occupied the bottom of the screen on every frame. The short form is now
+       the only form at every width, so the markup keeps just that. -->
+  <div id="controlsHint"><span class="chMini"><b>H</b> · all controls</span></div>
+  <div id="lockHint">Click to lock mouse</div>
+  <!-- The four combat meters are one stack, top-down: dodge, health, ultimate,
+       skill. They used to be four independently `bottom:`-positioned boxes,
+       which is why a label that wrapped onto a second line pushed its meter
+       into the one below it. As flex items the pitch is the gap, so a wrap
+       grows the stack instead of overlapping it. -->
+  <div id="meterStack">
+    <!-- The dodge is the answer to the attacks that telegraph a shape on the
+         ground: a short hop with a moment of invulnerability. Without a visible
+         cooldown plus a key hint, a new player never finds out it exists. -->
+    <div id="dodgeMeter" aria-live="polite">
+      <span id="dodgeLabel"><kbd>Shift</kbd> DODGE</span>
+      <div id="dodgeBar"><i id="dodgeFill"></i></div>
+    </div>
+    <!-- Health pool. The bar is the only place the player's own life is shown,
+         so it sits directly above the two ability meters and shares their width. -->
+    <div id="hpMeter" aria-live="polite">
+      <span id="hpLabel">HP</span>
+      <div id="hpBar"><i id="hpFill"></i></div>
+      <span id="hpNum">100 / 100</span>
+    </div>
+    <div id="ultMeter" aria-live="polite">
+      <span id="ultLabel">R · ULTIMATE · 0/100</span>
+      <div id="ultBar"><i id="ultFill"></i></div>
+    </div>
+    <div id="skillMeter">
+      <span class="skillLabel">SKILL (K)</span>
+      <div id="skillBar"><i id="skillFill"></i></div>
+    </div>
+  </div>
+
+  <!-- Touch controls: only shown on devices with a coarse pointer -->
+  <div id="touchUI">
+    <div id="stickBase"><div id="stickKnob"></div></div>
+    <div id="touchRight">
+      <button id="actBtn" class="tBtn" aria-label="Interact">E<small id="tActLabel">Interact</small></button>
+      <button id="jumpBtn" class="tBtn" aria-label="Jump">↑<small id="tJumpLabel">Jump</small></button>
+      <button id="atkBtn" class="tBtn tAtk" aria-label="Attack">⚔<small id="atkLabel">ATK</small></button>
+      <button id="skillBtn" class="tBtn tSkill" aria-label="Skill">✦<small id="skillLabel2">SKILL</small></button>
+      <button id="ultBtn" class="tBtn tUlt" aria-label="Ultimate charging">R<small id="ultLabel2">ULT</small></button>
+      <button id="swapBtn" class="tBtn tSwap" aria-label="Switch character">☻<small id="tSwapLabel">SWAP</small></button>
+      <!-- The dodge is the one combat verb that was keyboard-only: the meter
+           above said Shift on a phone with no Shift key, and the pad had seven
+           buttons with no way to dodge. It sits between SWAP and SHOP so the
+           three "verb" buttons stay in one row of the 3-column grid. -->
+      <button id="dodgeBtn" class="tBtn tDodge" aria-label="Dodge">⇢<small id="tDodgeLabel">DODGE</small></button>
+      <button id="shopQuickBtn" class="tBtn tShop" aria-label="Shop">＄<small id="shopLabel">SHOP</small></button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap"></div>
+<div id="floatLayer"></div>
+<div id="comboBadge">5 HIT COMBO</div>
+<div id="perfectBanner" aria-live="assertive"><b>PERFECT BOND</b><span id="perfectSub">All steps clean · bonus secured</span></div>
+<div id="chapterCard" aria-live="polite">
+  <span id="chapterKicker">Chapter I · Windvale</span>
+  <b id="chapterTitle">THE BOND AWAKENS</b>
+  <p id="chapterLine">The Particle Herald has fallen silent.</p>
+</div>
+<div id="zoneCard" aria-live="polite">
+  <div class="zcKicker" id="zcKicker">Region I · Ionic Plains</div>
+  <div class="zcName" id="zcName">Ionic Plains</div>
+  <div class="zcCourse" id="zcCourse"></div>
+  <div class="zcHint" id="zcHint"></div>
+</div>
+<div id="hurtFlash"></div>
+<div id="hitFlash"></div>
+
+<div id="startScreen" class="screen show">
+  <div class="startCard">
+    <div class="startScroll">
+    <div class="kicker" id="startKicker">F4E Interdisciplinary Project</div>
+    <h1>Bond Quest</h1>
+    <p class="sub" id="startSub">A chemistry adventure about <b>chemical bonding</b>. Walk to a glowing spirit, answer a few short questions about its compound, and work out whether the atoms are held by ionic, covalent or metallic bonds.</p>
+    <p class="labIntro" id="startIntro">Guided step by step · about 8 minutes · <b>67 compounds</b>, 3 bond types · 9 main stops</p>
+    <!-- A beginner's first question is "what am I actually doing here?". The
+         loop is four steps long, so it is printed as four numbered steps rather
+         than described in a sentence. The steps are the ones the game really
+         asks: count the electron pairs, name the bond, check the structure.
+         The element and electron-behaviour questions are the bonus round, and
+         the note under the graphic says so - the old order promised questions
+         the player never reached before the first one. -->
+    <div class="startLoop" id="startLoop">
+      <div><b>1</b><span>Read the formula<br><i>NaCl</i></span></div>
+      <div><b>2</b><span>Count the electron pairs<br><i>4 lone pairs · 0 bond pairs</i></span></div>
+      <div><b>3</b><span>Name the bond<br><i>ionic</i></span></div>
+      <div><b>4</b><span>Check the structure<br><i>giant lattice</i></span></div>
+    </div>
+    <p class="startLoopNote" id="startLoopNote">Two questions per compound, about two minutes. The other steps are a bonus round.</p>
+    <div class="startMeta" id="startMeta"><span>🎓 Built for F4 chemistry</span><span>🖱️ No reading required to start</span><span>⏱️ Finish in one sitting</span><span id="appVersion">v__BQ_VERSION__</span></div>
+    </div>
+    <div class="startFoot">
+      <!-- One way in, and it says where the save lives. There is no account:
+           progress is written to this browser's storage, so the button names
+           the browser instead of promising a cloud that does not exist. -->
+      <div class="startContinue" id="startContinue">
+        <button id="startBtn" class="primary">Start — learn by playing</button>
+        <p class="startSaveNote" id="startSaveNote">Progress saves automatically in <b>this browser</b>, on this computer. Nothing is uploaded.</p>
+      </div>
+      <div class="startSecondary">
+        <button id="startNewBtn" class="ghost" hidden>Start the story from the beginning</button>
+        <button id="exploreBtn" class="ghost">Free roam (skip tutorial)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="helpModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="helpKicker">How to play</div>
+    <h2 class="helpTitle" id="helpTitle">Game guide</h2>
+      <div class="modalBody">
+        <!-- One paragraph per fact, each with an id so renderHelpText() can rewrite
+             it when the language changes. The English stays in the markup as the
+             default, so the guide still reads correctly before the script runs. -->
+        <p id="helpP1">New players start with the <b>60-Second Bond Trial</b>: collect the Ionic, Covalent and Metallic motes and forge your first bond. Combat is optional — skip the trial and go straight to the chemistry whenever you like. Stuck on a word? The <b>Glossary</b> in the More menu explains every term, and the <b>Misconception clinic</b> lists the wrong ideas the game is built to correct.</p>
+        <p id="helpP2">Open <b>Chem Lab</b> to continue the next chemistry challenge. Correct steps earn <b>5 XP + 3 gold</b>; a perfect challenge adds <b>30 XP + 20 gold + 1 crystal</b>. A streak of 3 or more correct answers multiplies XP by <b>×1.5</b>.</p>
+        <p id="helpP3">Use <b>Daily</b> for a 3-question set with double rewards. Open a companion draw from the HUD <b>✦</b> button or the party menu after every 2 challenges.</p>
+        <p class="labIntro" id="helpP4">In the world, use WASD to move, the mouse to look and E to interact. On touchscreens, use the left stick, drag to look and tap Interact.</p>
+        <label class="labToggle"><input id="combatToggle" type="checkbox"> <span id="helpCombatLabel">Enable combat while exploring</span></label>
+        <p class="labIntro" id="helpP5">With combat enabled, left-click or press J for a 4-hit combo (the last hit is a finisher), hold <b>F</b> and release for a charged slam, and press <b>K</b> for your element skill. Press <b>Shift</b> to dodge: a short sidestep with a moment of invulnerability, which is the answer to every red shape on the ground and every straight charge. It has a 1.5-second cooldown, shown by the dodge bar in the bottom-right corner. <b>B</b> opens the gear shop, and <b>1</b>–<b>8</b> switches character instantly.</p>
+        <p class="labIntro" id="helpP6">Your party: only the character you have switched to is on the field — nobody else is drawn in the world until you take control of them. Press <b>1</b>–<b>8</b> to take control of a character (or <b>C</b> to cycle), and the character you control changes instantly. <b>Q</b> swaps between Squad A and Squad B, and the <b>☻</b> button opens the party list.</p>
+      </div>
+    <div class="modalFoot">
+      <button class="ghost" id="helpTutBtn">Replay the tutorial</button>
+      <button class="ghost" id="helpStoryBtn">Play the story from the beginning</button>
+      <button class="ghost" id="helpReviewBtn">Practise my misses</button>
+<button class="ghost" id="helpIndexBtn">Compound index</button>
+<button class="ghost" id="helpRecordBtn">Trial record</button>
+      <button class="ghost" id="helpMisBtn">Misconception clinic</button>
+      <button class="ghost" id="helpCoachBtn">Replay text guide</button>
+      <button class="primary" id="helpCloseBtn">Got it, let's play</button>
+    </div>
+  </div>
+</div>
+
+<!-- Misconception clinic (rubric R3): every wrong idea the game uses as a
+     distractor, named, with the reason it fails. Reachable from the guide and
+     from the end-of-session summary, so a player can confront a named wrong
+     idea on purpose instead of only meeting it by accident. -->
+<div id="misModal" class="modal wide">
+  <div class="modalCard misCard">
+    <div class="modalHead">
+      <div class="chestIcon misIcon">✗</div>
+      <div>
+        <div class="kicker" id="misKicker">MISCONCEPTION CLINIC · WHY THE WRONG IDEA FAILS</div>
+        <h2 class="helpTitle" id="misTitle">Misconception clinic</h2>
+        <div class="npcLine" id="misSub"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div id="misList" class="misList"></div>
+    </div>
+    <!-- The three totals used to sit above the list as 91 px of stat boxes, so
+         the content only started 318 px into an 810 px card. They are a reading
+         aid, not the content: they ride in the footer as one muted strip and the
+         list keeps the whole body. -->
+    <div class="modalFoot">
+      <div id="misStats" class="sumStats"></div>
+      <button class="ghost" id="misCopyBtn">Copy list</button>
+      <button class="primary" id="misCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="bigMapModal" class="modal">
+  <div class="modalCard mapCard">
+    <div class="mapTop">
+      <div>
+        <h2 class="mapTitle" id="mapTitle">World map</h2>
+        <p id="mapObjective" class="mapObjective"></p>
+      </div>
+      <div class="mapTools">
+        <button class="toolBtn" id="mapZoomOut" title="Zoom out">−</button>
+        <span class="mapZoomVal" id="mapZoomVal">100%</span>
+        <button class="toolBtn" id="mapZoomIn" title="Zoom in">+</button>
+        <button class="toolBtn" id="mapReset" title="Reset view">Reset</button>
+      </div>
+    </div>
+    <div class="mapWrap" id="mapWrap">
+      <canvas id="bigMap" width="960" height="620"></canvas>
+      <div class="mapHint" id="mapHint">Drag to pan · scroll to zoom · select a pin to track</div>
+      <div id="tpPop" class="tpPop">
+        <div class="tpName" id="tpName">—</div>
+        <div class="tpMeta" id="tpMeta"></div>
+        <div class="tpBtns">
+          <button class="ghost" id="tpCancel">Cancel</button>
+          <button class="primary" id="tpGo">Warp</button>
+        </div>
+      </div>
+    </div>
+    <div class="mapLegend">
+      <span><i class="lg lg-npc"></i><span id="lgNpc">NPC — quiz</span></span>
+      <span><i class="lg lg-chest"></i><span id="lgChest">Chest — dot & cross</span></span>
+      <span><i class="lg lg-cry"></i><span id="lgCry">Vocabulary crystal</span></span>
+      <span><i class="lg lg-done"></i><span id="lgDone">Completed</span></span>
+      <span><i class="lg lg-lock"></i><span id="lgLock">Locked</span></span>
+      <span><i class="lg lg-guild"></i><span id="lgGuild">Guild</span></span>
+      <span><i class="lg lg-shop"></i><span id="lgShop">Shop</span></span>
+      <span><i class="lg lg-wp"></i><span id="lgWp">Waypoint</span></span>
+      <span><i class="lg lg-you"></i><span id="lgYou">You</span></span>
+      <span class="lgSep"></span>
+      <span><i class="lg lg-zA"></i><span id="lgZA">Ionic Plains</span></span>
+      <span><i class="lg lg-zB"></i><span id="lgZB">Covalent Forest</span></span>
+      <span><i class="lg lg-zC"></i><span id="lgZC">Metallic Mountains</span></span>
+      <span><i class="lg lg-zD"></i><span id="lgZD">Crystal Cavern</span></span>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="mapWpBtn">Waypoints <kbd>T</kbd></button>
+      <button class="ghost" id="mapCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="dialogModal" class="modal">
+  <div class="modalCard">
+    <div class="modalHead">
+      <div class="npcAvatar" id="npcAvatar">?</div>
+      <div>
+        <div class="npcName" id="npcName">Guide</div>
+        <div class="npcChapter" id="npcChapter"></div>
+        <div class="npcLine" id="npcLine"></div>
+        <!-- The spoken exchange. Each line is a speaker and a sentence, so the
+             player can tell who is talking and what to do next instead of
+             reading one unbroken paragraph. -->
+        <div class="npcScript" id="npcScript" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div id="stepDots" class="stepDots"></div>
+      <div id="dialogBody"></div>
+    </div>
+    <div class="modalFoot">
+      <div class="footHelpGroup">
+        <button class="ghost footHelp" id="dialogHintBtn">Hint</button>
+      </div>
+      <div class="footGo">
+        <button class="ghost footExit" id="dialogCloseBtn">Leave</button>
+        <div id="dialogActions" class="labChoices"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="dotcrossModal" class="modal wide">
+  <div class="modalCard">
+    <div class="modalHead">
+      <div class="chestIcon">▣</div>
+      <div>
+        <div class="npcName" id="dcTitle">📖 LEARNING · Dot-and-cross diagram</div>
+        <div class="npcLine" id="dcSub"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div id="dcToolbar" class="dcToolbar"></div>
+      <div id="dcHow" class="dcHow">
+        <div class="dcHowHead">
+          <span class="dcHowTitle" id="dcHowTitle">How to do it — follow these steps</span>
+          <span id="dcHowProg" class="dcHowProg"></span>
+        </div>
+        <ol id="dcSteps" class="dcSteps"></ol>
+        <div id="dcNow" class="dcNow"></div>
+        <div class="dcLegend" id="dcLegend">One click fills a complete electron pair. Use Erase to clear a pair, or Auto-fill shell for 1 crystal.</div>
+      </div>
+      <div id="dcIonicWrap"></div>
+      <div id="dcBracketBar" class="dcBracketBar"></div>
+      <div id="dcStage" class="dcStage"></div>
+      <!-- The covalent boards ask the player to write the two counts the rubric
+           names ("___ lone pair(s), ___ bond pair(s)") and check them on the
+           spot. It sits outside the stage so the drawing keeps its height cap,
+           and above the feedback so a wrong count is explained in place. -->
+      <div id="dcCounts" class="dcCounts"></div>
+      <div id="dcFeedback" class="dcFeedback"></div>
+      <!-- The electron ledger sits directly under the diagram, inside the scroll
+           area, so it is always read after the drawing it totals. A fixed strip
+           below the scroll area looked tidier but ended up ABOVE the diagram as
+           soon as the board needed scrolling, which inverts the reading order on
+           exactly the boards that overflow. The heights in styles.css are what
+           keep it on screen with the diagram. -->
+      <div id="dcLedger" class="dcLedger"></div>
+      <!-- Requirement (g) asks a student to tell the four structures apart. The
+           per-compound step asks about one structure at a time; this card puts
+           all four side by side, with what holds each one together, so the
+           difference is a mechanism rather than four labels. -->
+      <div id="dcCompare" class="dcCompare"></div>
+    </div>
+    <div class="modalFoot">
+      <div class="footHelpGroup">
+        <button class="ghost dcAutoBtn" id="dcAutoBtn">Auto-fill shell · 1 ◈</button>
+        <button class="ghost footHelp" id="dcHintBtn">Hint</button>
+        <button class="ghost footHelp" id="dcResetBtn">Reset</button>
+      </div>
+      <div class="footGo">
+        <button class="ghost footExit" id="dcCloseBtn">Leave</button>
+        <button class="primary footPrimary" id="dcCheckBtn">Check</button>
+        <!-- The way onward lives in the footer, not in the scroll area. Appended
+             to the board it landed at y=1147 on a 900 px viewport: a reward card
+             whose next step you had to scroll to find is still a hidden step. -->
+        <div id="dcActions" class="labChoices"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div id="vocabModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="vocabKicker">📖 LEARNING · New science word</div>
+    <div class="modalBody">
+      <div id="vocabTerm" class="vocabTerm"></div>
+      <div id="vocabZh" class="vocabZh"></div>
+      <div id="vocabDef" class="vocabDef"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="primary" id="vocabCollectBtn">Collect</button>
+    </div>
+  </div>
+</div>
+
+<div id="summaryModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="sumKicker">Session complete</div>
+    <h2 id="sumTitle">Chemical bonding review</h2>
+    <div class="modalBody">
+      <div id="sumObjectives" class="sumObjectives"></div>
+      <div id="sumStats" class="sumStats"></div>
+      <div id="sumBars" class="sumBars"></div>
+      <div id="sumWeak" class="sumWeak"></div>
+      <div class="labReview" id="sumReview"></div>
+      <div id="sumFootNote" class="sumFootNote"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="sumGlossaryBtn">Glossary</button>
+      <button class="ghost" id="sumMisBtn">Misconception clinic</button>
+      <button class="ghost" id="sumExportBtn">Export data</button>
+      <button class="ghost" id="sumReviewBtn" hidden>Practise misses</button>
+      <button class="primary" id="sumCloseBtn">Keep exploring</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="lessonWrapModal" class="modal">
+  <div class="modalCard lwCard">
+    <div class="kicker" id="lwKicker">Lesson complete · 3 of 3</div>
+    <h2 class="helpTitle" id="lwTitle">That is the whole lesson</h2>
+    <div class="modalBody">
+      <div id="lwClock" class="lwClock"></div>
+      <div id="lwLearned" class="lwBlock"></div>
+      <div id="lwWeak" class="lwBlock"></div>
+      <div id="lwNext" class="lwBlock"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="lwMoreBtn">Keep reading</button>
+      <button class="primary" id="lwGoBtn">Next stop</button>
+    </div>
+  </div>
+</div>
+
+<div id="guildModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="guildKicker">Adventurers' Guild</div>
+    <h2 class="helpTitle" id="guildTitle">Adventurers' Guild · Quest board</h2>
+    <div class="modalBody">
+      <div id="guildBody" class="guildBody"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="guildMapBtn">Show on map</button>
+      <button class="primary" id="guildCloseBtn">Leave</button>
+    </div>
+  </div>
+</div>
+
+<div id="shopModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="shopKicker">Chem Supply Shop</div>
+    <h2 class="helpTitle" id="shopTitle">Chem Supply Shop</h2>
+    <div class="modalBody">
+      <div class="shopWallet" id="shopWallet">Gold: <b id="shopGold">0</b> · Unlock XP: <b id="shopScore">0</b> · Crystals: <b id="shopShards">0</b></div>
+      <div id="shopTabs" class="shopTabs">
+        <button class="shopTab active" data-tab="gear">⚔ Weapons</button>
+        <button class="shopTab" data-tab="skins">✦ Outfits</button>
+        <button class="shopTab" data-tab="characters">☻ Characters</button>
+        <button class="shopTab" data-tab="supplies">◈ Supplies</button>
+      </div>
+      <div id="shopItems" class="shopItems"></div>
+      <div class="shopNote" id="shopNote">Earn gold and unlock XP from chemistry and combat; crystals come from exploring and perfect challenges. Spend them here.</div>
+    </div>
+    <div class="modalFoot">
+      <button class="primary" id="shopCloseBtn">Leave</button>
+    </div>
+  </div>
+</div>
+
+<div id="charModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="charKicker">Party</div>
+    <h2 class="helpTitle" id="charTitle">Companions</h2>
+    <div class="modalBody">
+      <div class="labRecruit">
+        <p id="recruitStatus" aria-live="polite"></p>
+        <div class="recruitActions">
+          <button class="ghost" id="recruitBtn">Open companion draw</button>
+          <span class="gachaPity" id="gachaPity">Pity 0 / 10</span>
+        </div>
+      </div>
+      <div id="charList" class="charList"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="primary" id="charCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+
+
+<div id="gachaModal" class="gachaModal" aria-hidden="true">
+  <div class="gachaSky" id="gachaSky">
+    <div class="gachaOrbit"></div>
+    <div class="gachaBeams" id="gachaBeams"></div>
+  </div>
+  <button class="gachaClose" id="gachaCloseBtn" type="button" aria-label="Close companion draw">×</button>
+  <div class="gachaHead">
+    <div class="gachaKicker" id="gachaKicker">BOND SUMMON</div>
+    <div class="gachaTitle" id="gachaTitle">Companion draw</div>
+    <div class="gachaSub" id="gachaSub">One charge for every 2 completed chemistry challenges.</div>
+  </div>
+  <div class="gachaStage">
+    <div class="gachaCard" id="gachaCard" tabindex="0" role="button" aria-label="Reveal companion card">
+      <div class="gachaCardInner">
+        <div class="gachaFace gachaBack">
+          <div class="gachaRune">✦</div>
+          <div class="gachaBackLabel" id="gachaBackLabel">BOND QUEST</div>
+          <div class="gachaBackHint" id="gachaBackHint">Tap to reveal</div>
+        </div>
+        <div class="gachaFace gachaFront" id="gachaFront"></div>
+      </div>
+    </div>
+  </div>
+  <div class="gachaMeta" id="gachaMeta"></div>
+  <div class="gachaActions">
+    <button class="primary gachaDrawBtn" id="gachaDrawBtn" type="button">Draw companion</button>
+    <button class="ghost" id="gachaDoneBtn" type="button">Close</button>
+  </div>
+</div>
+
+<div id="dailyModal" class="modal">
+  <div class="modalCard dailyCard">
+    <div class="modalHead">
+      <div class="chestIcon dailySun">☀</div>
+      <div>
+        <div class="kicker" id="dailyKicker">DAILY DRILL · 2× REWARDS</div>
+        <h2 class="helpTitle" id="dailyTitle">Daily 3-question set</h2>
+        <div class="npcLine" id="dailySub"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div class="dailyProgress" id="dailyProgress"></div>
+      <div id="dailyBody"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="dailyCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="beaconModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="beaconKicker">Objective marker</div>
+    <h2 class="helpTitle" id="beaconTitle">Objective marker settings</h2>
+    <div class="modalBody">
+      <div class="bcRow"><label id="bcSizeLabel">Marker size</label><input type="range" id="bcSize" min="0.4" max="2.5" step="0.1"><span class="bcVal" id="bcSizeV"></span></div>
+      <div class="bcRow"><label id="bcHeightLabel">Beam height</label><input type="range" id="bcHeight" min="14" max="80" step="2"><span class="bcVal" id="bcHeightV"></span></div>
+      <div class="bcRow"><label id="bcRadiusLabel">Beam width</label><input type="range" id="bcRadius" min="0.8" max="6" step="0.2"><span class="bcVal" id="bcRadiusV"></span></div>
+      <div class="bcRow"><label id="bcDistLabel">View distance</label><input type="range" id="bcDist" min="50" max="300" step="10"><span class="bcVal" id="bcDistV"></span></div>
+      <div class="bcRow"><label id="bcDurLabel">Duration</label>
+        <select id="bcDur"><option value="0" id="bcDurAlways">Always</option><option value="10">10 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
+        <span class="bcVal"></span></div>
+      <div class="bcRow"><label id="bcCondLabel">Show for</label>
+        <select id="bcCond"><option value="all" id="bcCondAll">All objectives</option><option value="main" id="bcCondMain">Main quests only</option></select>
+        <span class="bcVal"></span></div>
+      <div class="bcRow"><label id="bcThroughLabel">Show through terrain</label>
+        <div class="bcCheck"><input type="checkbox" id="bcThrough"><span id="bcThroughText">Stay semi-transparent when hidden by terrain</span></div>
+        <span class="bcVal"></span></div>
+      <div class="bcNote" id="bcNote">Tip: the marker follows your current objective automatically.</div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="bcReset">Reset</button>
+      <button class="primary" id="bcClose">Done</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="wpModal" class="modal">
+  <div class="modalCard">
+    <div class="kicker" id="wpKicker">Teleport waypoints</div>
+    <h2 class="helpTitle" id="wpTitle">Waypoints</h2>
+    <div class="modalBody">
+      <div class="wpHead">
+        <div class="wpHint">Walk up to a waypoint and press <kbd>E</kbd> to activate it.</div>
+        <div class="wpProg"><b id="wpDone">1</b> / <b id="wpTotal">7</b></div>
+      </div>
+      <div id="wpList" class="wpList"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="wpMapBtn">Show on map</button>
+      <button class="primary" id="wpCloseBtn">Leave</button>
+    </div>
+  </div>
+</div>
+
+<div id="reviewModal" class="modal">
+  <div class="modalCard reviewCard">
+    <div class="modalHead">
+      <div class="chestIcon reviewIcon">↻</div>
+      <div>
+        <div class="kicker" id="reviewKicker">REPEAT PRACTICE · YOUR MISSES</div>
+        <h2 class="helpTitle" id="reviewTitle">Practise my misses</h2>
+        <div class="npcLine" id="reviewSub"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div class="reviewProgress" id="reviewProgress"></div>
+      <div id="reviewBody"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="reviewCloseBtn">Close</button>
+      <div id="reviewActions"></div>
+    </div>
+  </div>
+</div>
+
+<div id="indexModal" class="modal">
+  <div class="modalCard indexCard">
+    <div class="modalHead">
+      <div class="chestIcon indexIcon">▦</div>
+      <div>
+        <div class="kicker" id="indexKicker">COMPOUND INDEX · WHAT YOU CAN EXPLAIN</div>
+        <h2 class="helpTitle" id="indexTitle">Compound index</h2>
+        <div class="npcLine" id="indexSub"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div class="indexProgress" id="indexProgress"></div>
+      <div class="indexTabs" id="indexTabs"></div>
+      <div id="indexBody"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="indexCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="recordModal" class="modal">
+  <div class="modalCard recordCard">
+    <div class="modalHead">
+      <div class="chestIcon recordIcon">✓</div>
+      <div>
+        <div class="kicker" id="recordKicker">PLAYTEST RECORD · EVIDENCE FOR YOUR REPORT</div>
+        <h2 class="helpTitle" id="recordTitle">Trial record</h2>
+        <div class="npcLine" id="recordSub"></div>
+      </div>
+    </div>
+    <div class="modalBody">
+      <div class="sumStats" id="recordStats"></div>
+      <div id="recordBars"></div>
+      <div id="recordTable"></div>
+      <div id="recordNotes"></div>
+    </div>
+    <div class="modalFoot">
+      <button class="ghost" id="recordCopyBtn">Copy summary</button>
+      <button class="ghost" id="recordExportBtn">Export data</button>
+      <button class="primary" id="recordCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="glossaryDrawer">
+  <div class="drawerHead">
+    <div id="glossaryHead">Glossary</div>
+    <button class="iconBtn" id="glossaryCloseBtn">×</button>
+  </div>
+  <div id="glossaryList" class="glossaryList"></div>
+</div>
+
+
+<div id="coachHole"></div>
+<div id="coachCard">
+  <div class="coachStep" id="coachStep">1 / 4</div>
+  <div class="coachTitle" id="coachTitle"></div>
+  <div class="coachText" id="coachText"></div>
+  <div class="coachFoot">
+    <button class="ghost" id="coachSkip">Skip</button>
+    <button class="primary" id="coachNext">Next</button>
+  </div>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__DATA__*/</script>
+<script>/*__STORY__*/</script>
+<script>/*__LOCAL__*/</script>
+<script>/*__MODELS__*/</script>
+<script>/*__VARIANTS__*/</script>
+<script>/*__STYLEB__*/</script>
+<script>/*__AMBIENT__*/</script>
+<script>/*__WORLD__*/</script>
+<script>/*__ANIME__*/</script>
+<script>/*__MOTION__*/</script>
+<script>/*__GAME__*/</script>
+</body>
+</html>
