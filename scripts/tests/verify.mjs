@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { ROOT } from './lib.mjs';
+import { ROOT } from '../lib.mjs';
 
 const MIN_KB = 600;                 // 正常約 810 KB，太細代表組裝不完整
 const FILES = ['data.js', 'story.js', 'local.js', 'models-preview.js', 'models-variants.js', 'ambient.js', 'swords-preview.js', 'world.js', 'game.js'];
@@ -20,7 +20,7 @@ function test(name, fn) {
 function must(cond, msg) { if (!cond) throw new Error(msg); }
 
 /* Readability assertions must survive a deliberate type-scale change. A rule's
-   px value is scaled by scripts/apply-scale.mjs, so an assertion that pins the
+   px value is scaled by the QA harness, so an assertion that pins the
    old number fails while the CSS is correct and the text is bigger than ever.
    sizeAtLeast() reads the number the rule actually carries and compares it to
    the floor the assertion is protecting. */
@@ -1844,7 +1844,7 @@ test('對話面板主掣嘅文字喺手機唔可以被切走', () => {
 test('手機版 HUD 各有各嘅位置，唔會互相蓋住', () => {
   const css = readFileSync(path.join(ROOT, '_src', 'styles.css'), 'utf8');
   const tpl = readFileSync(path.join(ROOT, '_src', 'template.html'), 'utf8');
-  const probe = readFileSync(path.join(ROOT, 'scripts', 'probe-phone.mjs'), 'utf8');
+  const probe = readFileSync(path.join(ROOT, 'scripts', 'tests', 'probe-phone.mjs'), 'utf8');
 
   /* Measured at 360x640: the centered "Drag to look" pill sat on the ultimate
      meter (overlap 47x36). The meter column owns the right edge, so the hint has
@@ -2112,7 +2112,7 @@ test('完成卡要有「下一個化合物」直接帶去下一站，唔好要�
 });
 
 test('「帶我去」探針要等教學 banner 真係出咗先判斷，唔可以自己太早讀', () => {
-  const probe = readFileSync(path.join(ROOT, 'scripts', 'probe-objective-go.mjs'), 'utf8');
+  const probe = readFileSync(path.join(ROOT, 'scripts', 'tests', 'probe-objective-go.mjs'), 'utf8');
   /* The probe reported "the button is live during training step 1" while a
      real player sees it disabled with "Finish this training step first". It
      slept a flat 2.2 s and then read `disabled`; headless Chrome paints the
@@ -2167,7 +2167,7 @@ test('手機任務卡嘅「帶我去」一定要留在可視範圍內，唔可�
     'qpBtnRow 必須喺 .qpCur 之後，否則又會被內容推落去');
   /* And the probe has to judge against the panel band, not the whole viewport,
      or this regression walks straight through it again. */
-  const probe = readFileSync(path.join(ROOT, 'scripts', 'probe-objective-go.mjs'), 'utf8');
+  const probe = readFileSync(path.join(ROOT, 'scripts', 'tests', 'probe-objective-go.mjs'), 'utf8');
   must(/const band = go\.closest\('#questPanel'\);/.test(probe), '探針冇用任務卡本身做比較範圍');
   must(/out\.checks\.panelBand = \{/.test(probe), '探針冇記錄任務卡可見範圍，報告睇唔出係 panel 定 viewport 出問題');
 });
@@ -2444,7 +2444,7 @@ test('中文化唔可以得個標題：每個面板都要有雙語入口', () =>
    This guard pins the two facts that made the enemy take real damage. */
 test('戰鬥獎勵有實證：打中必定扣血、擊殺必定加分', () => {
   const w = readFileSync(path.join(ROOT, '_src', 'world.js'), 'utf8');
-  const probe = readFileSync(path.join(ROOT, 'scripts', 'probe-combat-kills.mjs'), 'utf8');
+  const probe = readFileSync(path.join(ROOT, 'scripts', 'tests', 'probe-combat-kills.mjs'), 'utf8');
   /* Melee uses the BODY rotation. Using the camera yaw puts the target behind
      the player and every swing misses, which reads as broken combat. */
   must(/Math\.sin\(rot\)/.test(probe) && /player\.rotation\.y/.test(probe), '探針冇用身體朝向擺敵人');
@@ -2527,13 +2527,13 @@ test('教學 banner 中英對照齊全，唔可以只改其中一邊', () => {
   must(/isZh\(\)/.test(g), 'banner 冇按語言揀字');
 });
 ﻿/* ===== 第七節：中文介面守門（每條都綁住一個真的英文殘留，改回去就 FAIL） ===== */
-const AUDIT = path.join(ROOT, 'scripts', 'zh-audit.js');
+const AUDIT = path.join(ROOT, 'scripts', 'tests', 'zh-audit.js');
 const PANEL_IDS = ['helpModal', 'shopModal', 'bigMapModal', 'charModal', 'gachaModal', 'dailyModal',
   'reviewModal', 'indexModal', 'recordModal', 'misModal', 'guildModal', 'wpModal', 'beaconModal',
   'dotcrossModal', 'dialogModal', 'vocabModal', 'summaryModal', 'lessonWrapModal', 'glossaryDrawer'];
 
 test('中文面板守門覆蓋全部 19 個面板', () => {
-  must(existsSync(AUDIT), '找不到 scripts/zh-audit.js，面板探針冇了');
+  must(existsSync(AUDIT), '找不到 scripts/tests/zh-audit.js，面板探針冇了');
   const a = readFileSync(AUDIT, 'utf8');
   const miss = PANEL_IDS.filter((id) => a.indexOf("'" + id + "'") < 0);
   must(miss.length === 0, '探針冇打開：' + miss.join(', '));
@@ -2679,9 +2679,9 @@ test('英文版：術語同寫法一致（lone pair / bond pair / dot-and-cross�
 test('英文版 runtime 探針（開始畫面、HUD、教學、對話、19 個面板全部零中文）', () => {
   const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
-  const probe = path.join(ROOT, 'scripts', 'probe-en-only.mjs');
-  must(existsSync(probe), '找不到 scripts/probe-en-only.mjs');
-  must(existsSync(path.join(ROOT, 'scripts', 'en-audit.js')), '找不到 scripts/en-audit.js');
+  const probe = path.join(ROOT, 'scripts', 'tests', 'probe-en-only.mjs');
+  must(existsSync(probe), '找不到 scripts/tests/probe-en-only.mjs');
+  must(existsSync(path.join(ROOT, 'scripts', 'tests', 'en-audit.js')), '找不到 scripts/tests/en-audit.js');
   if (!chrome) return;   // 無 Chrome 的環境（例如 CI）跳過，以免阻塞部署
   const r = spawnSync(process.execPath, [probe, '1440', '900'], { encoding: 'utf8', timeout: 300000 });
   const out = String(r.stdout || '');
@@ -2877,8 +2877,8 @@ test('區域卡 3 秒就走，唔會令玩家呆等', () => {
 test('67 個化合物逐個作答探針', () => {
   const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
-  const probe = path.join(ROOT, 'scripts', 'probe-chem-all.mjs');
-  must(existsSync(probe), '找不到 scripts/probe-chem-all.mjs');
+  const probe = path.join(ROOT, 'scripts', 'tests', 'probe-chem-all.mjs');
+  must(existsSync(probe), '找不到 scripts/tests/probe-chem-all.mjs');
   if (!chrome) return;   // CI 無 Chrome，跳過
   const r = spawnSync(process.execPath, [probe], { encoding: 'utf8', timeout: 300000 });
   const out = String(r.stdout || '');
@@ -2936,10 +2936,10 @@ test('dot-and-cross 圖：離子唔重疊、slot 唔壓鄰居、電子數同化�
      whose element ratio disagrees with the atoms on the board. */
   const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
-  const probe = path.join(ROOT, 'scripts', 'probe-dc-geometry.mjs');
-  must(existsSync(probe), '找不到 scripts/probe-dc-geometry.mjs');
+  const probe = path.join(ROOT, 'scripts', 'tests', 'probe-dc-geometry.mjs');
+  must(existsSync(probe), '找不到 scripts/tests/probe-dc-geometry.mjs');
   if (!chrome) return;   // CI 無 Chrome，跳過
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'qa-drive.mjs'), probe, '1440', '900'],
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'), probe, '1440', '900'],
     { encoding: 'utf8', timeout: 300000 });
   const out = String(r.stdout || '') + String(r.stderr || '');
   must(r.status === 0, 'dot-and-cross 幾何探針 FAIL：' +
@@ -3042,8 +3042,8 @@ test('任務面板：runtime 五種任務都換對圖，而且冇文字被切走
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
   if (!chrome) return;   // CI 無 Chrome，跳過
   const r = spawnSync(process.execPath, [
-    path.join(ROOT, 'scripts', 'qa-drive.mjs'),
-    path.join(ROOT, 'scripts', 'probe-quest-types.mjs'), '1440', '900',
+    path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'),
+    path.join(ROOT, 'scripts', 'tests', 'probe-quest-types.mjs'), '1440', '900',
   ], { encoding: 'utf8', timeout: 180000 });
   const out = (r.stdout || '') + (r.stderr || '');
   must(r.status === 0, '任務面板類型探針 FAIL：' +
@@ -3056,8 +3056,8 @@ test('任務面板：卡片保持同樣嘅資訊同高度，唔會擠走「Take 
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
   if (!chrome) return;   // CI 無 Chrome，跳過
   const r = spawnSync(process.execPath, [
-    path.join(ROOT, 'scripts', 'qa-drive.mjs'),
-    path.join(ROOT, 'scripts', 'probe-quest-panel.mjs'), '1440', '900',
+    path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'),
+    path.join(ROOT, 'scripts', 'tests', 'probe-quest-panel.mjs'), '1440', '900',
   ], { encoding: 'utf8', timeout: 180000 });
   const out = (r.stdout || '') + (r.stderr || '');
   must(r.status === 0, '任務面板探針 FAIL：' +
@@ -3076,8 +3076,8 @@ test('電子對計數框：打字唔會再有「e」走進去，加減同答案�
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
   if (!chrome) return;   // CI 無 Chrome，跳過
   const r = spawnSync(process.execPath, [
-    path.join(ROOT, 'scripts', 'qa-drive.mjs'),
-    path.join(ROOT, 'scripts', 'probe-pairs-typing.mjs'), '1440', '900',
+    path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'),
+    path.join(ROOT, 'scripts', 'tests', 'probe-pairs-typing.mjs'), '1440', '900',
   ], { encoding: 'utf8', timeout: 180000 });
   const out = (r.stdout || '') + (r.stderr || '');
   must(r.status === 0, '計數框探針 FAIL：' +
@@ -3100,8 +3100,8 @@ test('對話框：四個選項全部一屏睇得到，陷阱選項唔會擠成�
      the common one. A fix that only holds on the larger screen is not a fix. */
   for (const [w, h] of [['1366', '768'], ['1440', '900']]) {
     const r = spawnSync(process.execPath, [
-      path.join(ROOT, 'scripts', 'qa-drive.mjs'),
-      path.join(ROOT, 'scripts', 'probe-dialog-steps.mjs'), w, h,
+      path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'),
+      path.join(ROOT, 'scripts', 'tests', 'probe-dialog-steps.mjs'), w, h,
     ], { encoding: 'utf8', timeout: 180000 });
     const out = (r.stdout || '') + (r.stderr || '');
     must(r.status === 0 && /"ok": ?true/.test(out), '對話框 ' + w + 'x' + h + ' FAIL：' +
@@ -3115,8 +3115,8 @@ test('對話框：每種題型都唔會要捲動才睇得到答案', () => {
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
   if (!chrome) return;   // CI 無 Chrome，跳過
   const r = spawnSync(process.execPath, [
-    path.join(ROOT, 'scripts', 'qa-drive.mjs'),
-    path.join(ROOT, 'scripts', 'probe-all-steps.mjs'), '1366', '768',
+    path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'),
+    path.join(ROOT, 'scripts', 'tests', 'probe-all-steps.mjs'), '1366', '768',
   ], { encoding: 'utf8', timeout: 180000 });
   const out = (r.stdout || '') + (r.stderr || '');
   must(r.status === 0 && /"ok": ?true/.test(out), '題型探針 FAIL：' +
@@ -3174,8 +3174,8 @@ test('完成卡：一屏睇完，冇字被切走，亦冇失效指令', () => {
 
   for (const [w, h] of [['1366', '768'], ['1440', '900'], ['1920', '1080']]) {
     const r = spawnSync(process.execPath, [
-      path.join(ROOT, 'scripts', 'qa-drive.mjs'),
-      path.join(ROOT, 'scripts', 'probe-recap-fit.mjs'), w, h,
+      path.join(ROOT, 'scripts', 'tests', 'qa-drive.mjs'),
+      path.join(ROOT, 'scripts', 'tests', 'probe-recap-fit.mjs'), w, h,
     ], { encoding: 'utf8', timeout: 180000 });
     const out = (r.stdout || '') + (r.stderr || '');
     must(r.status === 0 && /"ok": ?true/.test(out), '完成卡 ' + w + 'x' + h + ' FAIL：' +

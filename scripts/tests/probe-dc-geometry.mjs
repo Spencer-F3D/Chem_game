@@ -10,7 +10,7 @@
      - an ion's outer-electron count does not match its group,
      - the ionic charge sum is not zero, or a formula's ion ratio is wrong.
 
-   Run with: node scripts/qa-drive.mjs scripts/probe-dc-geometry.mjs 1440 900 */
+   Run with: node scripts/tests/qa-drive.mjs scripts/tests/probe-dc-geometry.mjs 1440 900 */
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const boards = [];

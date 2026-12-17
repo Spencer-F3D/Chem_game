@@ -2,12 +2,12 @@
 // real Node program: it starts headless Chrome, switches the game into Chinese,
 // opens EVERY panel named in the brief, reads the rendered text of each and
 // fails if untranslated English survives.  Usage:
-//   node scripts/probe-zh-parity.mjs [width] [height]
+//   node scripts/tests/probe-zh-parity.mjs [width] [height]
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ROOT } from './lib.mjs';
+import { ROOT } from '../lib.mjs';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const W = Number(process.argv[2] || 1440);
@@ -68,7 +68,7 @@ try {
   if (!ready) throw new Error('game never became READY');
 
   // The page-side audit is a plain IIFE; the driver supplies the panel list.
-  const expr = readFileSync(path.join(ROOT, 'scripts', 'zh-audit.js'), 'utf8');
+  const expr = readFileSync(path.join(ROOT, 'scripts', 'tests', 'zh-audit.js'), 'utf8');
   const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
   if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
   const out = r.result.value || {};

@@ -19,9 +19,9 @@ Applied so far:
   pass 3:  anchored map, floor 16.5 px -> 17 px, small text gains most.
 
 Usage:
-    python scripts/font-scale.py --preset stretch3
-    python scripts/font-scale.py --anchors 14:17 16:18.4 20:20.8 --dry-run
-    python scripts/font-scale.py --from 14 20 --to 16.5 21      # legacy linear
+    python scripts/tests/font-scale.py --preset stretch3
+    python scripts/tests/font-scale.py --anchors 14:17 16:18.4 20:20.8 --dry-run
+    python scripts/tests/font-scale.py --from 14 20 --to 16.5 21      # legacy linear
 """
 import argparse
 import re

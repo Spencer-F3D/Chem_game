@@ -2,12 +2,12 @@
 // document.title = 'READY', then captures one or more frames over CDP.
 //
 // Usage:
-//   node scripts/qa-shot.mjs <url> <out.png> [w] [h] [--burst=N] [--gap=MS]
+//   node scripts/tests/qa-shot.mjs <url> <out.png> [w] [h] [--burst=N] [--gap=MS]
 import { spawn } from 'node:child_process';
 import { writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ROOT } from './lib.mjs';
+import { ROOT } from '../lib.mjs';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const args = process.argv.slice(2);

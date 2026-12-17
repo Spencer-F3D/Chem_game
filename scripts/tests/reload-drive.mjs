@@ -5,7 +5,7 @@
 // 還原路徑（CLOUD.init → hook.apply(applyProgress)）從來冇被任何探針走過。
 //
 // 用法：
-//   node scripts/reload-drive.mjs <url> <out.png> [w] [h] --jsfile=scripts/x.mjs
+//   node scripts/tests/reload-drive.mjs <url> <out.png> [w] [h] --jsfile=scripts/tests/x.mjs
 // jsfile 內的腳本會收到兩個全域鉤子：
 //   window.__phase === 'before'  第一次載入（做進度）
 //   window.__phase === 'after'   重新載入之後（驗進度仲喺唔喺度）
@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ROOT } from './lib.mjs';
+import { ROOT } from '../lib.mjs';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const args = process.argv.slice(2);

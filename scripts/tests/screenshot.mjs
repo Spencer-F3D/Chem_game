@@ -1,14 +1,14 @@
 // 視覺檢查：用 Chrome 無頭模式截圖，可模擬手機視窗並自動按「開始探索」。
 //
 // 用法：
-//   node scripts/screenshot.mjs out.png                      桌面 1280x800
-//   node scripts/screenshot.mjs out.png 390 844 mobile       手機（含觸控模擬）
-//   node scripts/screenshot.mjs out.png 390 844 mobile "?touch=1"
+//   node scripts/tests/screenshot.mjs out.png                      桌面 1280x800
+//   node scripts/tests/screenshot.mjs out.png 390 844 mobile       手機（含觸控模擬）
+//   node scripts/tests/screenshot.mjs out.png 390 844 mobile "?touch=1"
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ROOT } from './lib.mjs';
+import { ROOT } from '../lib.mjs';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const PROFILE = path.join(os.tmpdir(), 'bq-chrome-' + Date.now());

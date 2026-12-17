@@ -1,5 +1,5 @@
 // Record a short screencast of the running game so UI motion can be reviewed.
-// usage: node scripts/qa-clip.mjs <url> <.clip dir> [ms] [--pre=js]
+// usage: node scripts/tests/qa-clip.mjs <url> <.clip dir> [ms] [--pre=js]
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';

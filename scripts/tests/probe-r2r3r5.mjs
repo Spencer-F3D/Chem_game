@@ -1,6 +1,6 @@
 // Drives the three new rubric panels and measures them at whatever viewport the
 // page was opened with, so the same file proves both 1440x900 and 360x640.
-//   node scripts/qa-shot.mjs <url> <out.png> <w> <h> --jsfile=scripts/probe-r2r3r5.mjs
+//   node scripts/tests/qa-shot.mjs <url> <out.png> <w> <h> --jsfile=scripts/tests/probe-r2r3r5.mjs
 (async () => {
   try {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

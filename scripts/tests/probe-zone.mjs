@@ -4,7 +4,7 @@
    its own, and that it never lands on top of a modal or during training.
 
    Run it with:
-     node scripts/qa-shot.mjs "<file-url>" QA/zone.png 1440 900 --jsfile=scripts/probe-zone.mjs
+     node scripts/tests/qa-shot.mjs "<file-url>" dev/artifacts/QA/zone.png 1440 900 --jsfile=scripts/tests/probe-zone.mjs
 */
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

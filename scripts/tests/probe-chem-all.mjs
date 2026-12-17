@@ -2,13 +2,13 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGE_URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
 /* Walks all 67 compounds through their real dialog chains and asserts, per step,
    that the answer the game itself says is correct is marked correct, that the
    completion card appears, and that no panel text contains undefined / NaN /
    [object Object]. Any failure exits 1 so verify can gate on it.
-   Usage: node scripts/probe-chem-all.mjs [--zh] */
+   Usage: node scripts/tests/probe-chem-all.mjs [--zh] */
 const ZH=process.argv.includes('--zh');
 const port=9700+Math.floor(Math.random()*200);
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',

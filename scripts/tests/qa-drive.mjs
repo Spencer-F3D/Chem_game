@@ -8,8 +8,8 @@
 // returns, and exits non-zero when the probe reports a failure.
 //
 // usage:
-//   node scripts/qa-drive.mjs <probe.js> [width] [height]
-//   node scripts/qa-drive.mjs <probe.js> --hash=nacl --shot=qa/dc.png --clip=#dcStage
+//   node scripts/tests/qa-drive.mjs <probe.js> [width] [height]
+//   node scripts/tests/qa-drive.mjs <probe.js> --hash=nacl --shot=qa/dc.png --clip=#dcStage
 //
 // A probe "fails" when it returns { ok:false }, or { problems:[...] } with a
 // non-empty list, or { err: ... }. Probes that return none of those keys are
@@ -18,7 +18,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ROOT } from './lib.mjs';
+import { ROOT } from '../lib.mjs';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
@@ -33,7 +33,7 @@ for (const a of argv) {
 
 const probeFile = positional[0];
 if (!probeFile) {
-  console.error('usage: node scripts/qa-drive.mjs <probe.js> [width] [height] [--hash=id] [--shot=out.png] [--clip=selector]');
+  console.error('usage: node scripts/tests/qa-drive.mjs <probe.js> [width] [height] [--hash=id] [--shot=out.png] [--clip=selector]');
   process.exit(2);
 }
 
@@ -41,7 +41,7 @@ const W = Number(positional[1] || 1440);
 const H = Number(positional[2] || 900);
 const hash = flags.hash ? '#' + flags.hash : '';
 /* --page lets a run target a different build, e.g. the untouched pre-change
-   snapshot in QA/backup/index.html.orig, so before/after crops come from the
+   snapshot in dev/artifacts/dev/artifacts/QA/backup/index.html.orig, so before/after crops come from the
    same driver, viewport and probe instead of two different harnesses. */
 const PAGE = flags.page ? path.resolve(ROOT, flags.page) : path.join(ROOT, 'index.html');
 /* --query lets a run reach the game's own feature overrides, and the one that

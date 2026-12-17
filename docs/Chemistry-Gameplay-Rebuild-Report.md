@@ -737,89 +737,89 @@ if (en.boss) {
 
 以下全部是自動化探針在 1440×900 下實際截取的畫面，不是示意圖。
 
-![改版前的化學題](QA/qa-old-chem.png)
+![改版前的化學題](dev/artifacts/QA/qa-old-chem.png)
 
 **圖 1 — 改版前的化學題（`dist/index.html`）**：583 px 寬卡片、三個 518×45 等寬按鈕、`svg=0 / img=0`，整題沒有一張圖。
 
 
-![改版後的第 1 步](QA/qa-chemui2.png)
+![改版後的第 1 步](dev/artifacts/QA/qa-chemui2.png)
 
 **圖 2 — 改版後的第 1 步**：左證據面板（元素卡 ＋ 顏色圖例）＋ 右題目（A/B/C 字母徽章），目標條 `STEP 1 / 4 · LOOK · Identify the elements`。
 
 
-![三段式回饋卡](QA/qa-chemwrong.png)
+![三段式回饋卡](dev/artifacts/QA/qa-chemwrong.png)
 
 **圖 3 — 三段式回饋卡**：先 `MISCONCEPTION REPAIR`（紅，含你所選與為何失敗），再 `✓ THE WORKING RULE`（綠，正確規則）。
 
 
-![迷思選項](QA/qa-trap.png)
+![迷思選項](dev/artifacts/QA/qa-trap.png)
 
 **圖 4 — 迷思選項接住（NaCl 第 3 步）**：「NaCl 由細小分子組成」被做成第四個選項，點下去直接命名迷思並解釋。
 
 
-![五步流程](QA/qa-struct3.png)
+![五步流程](dev/artifacts/QA/qa-struct3.png)
 
 **圖 5 — 五步流程的第 5 步（BF₃ vs diamond）**：`COMPARE · Molecule or giant structure?`，用來滿足 R4 的 giant vs simple。
 
 
-![新手教學第 1 步](QA/qa-tut3-2.png)
+![新手教學第 1 步](dev/artifacts/QA/qa-tut3-2.png)
 
 **圖 6 — 新手教學第 1 步**：按鍵膠囊 `W A S D`、主標 `HOLD W TO WALK`、即時讀數 `0.0 / 8 m` 與進度條。
 
 
-![Boss HUD](QA/qa-bosshud.png)
+![Boss HUD](dev/artifacts/QA/qa-bosshud.png)
 
 **圖 7 — Boss HUD**：`BOND GUARDIAN · IN RANGE` ＋ 家族徽章 `IONIC` ＋ 血條 ＋ `330 / 330`。
 
 
-![戰鬥中的 Boss HUD](QA/qa-boss6.png)
+![戰鬥中的 Boss HUD](dev/artifacts/QA/qa-boss6.png)
 
 **圖 8 — 戰鬥中的 Boss HUD**：血量降到 `296 / 330`、狀態 `RECOVER`，玩家角色在 Golem 前方可見。
 
 
-![相機遮擋修復前](QA/qa-hydra-view.png)
+![相機遮擋修復前](dev/artifacts/QA/qa-hydra-view.png)
 
 **圖 9 — 相機遮擋修復前**：樹幹佔滿畫面中央，玩家完全被遮住（避讓門檻 `c.r >= 1.2` 把樹幹濾掉了）。
 
 
-![相機遮擋修復後](QA/qa-hydra-view3.png)
+![相機遮擋修復後](dev/artifacts/QA/qa-hydra-view3.png)
 
 **圖 10 — 修復後**：同一地點，門檻降到 0.45、Boss 競技場預留 17 m 空地，三個蛇頭與玩家都清楚可見。
 
 
-![相機穿模](QA/qa-camstress.png)
+![相機穿模](dev/artifacts/QA/qa-camstress.png)
 
 **圖 11 — 相機被擠進角色內部**（修復 2 之前的過度修正）：手臂縮到 2.11 m 時看到大衣內面。
 
 
-![角色淡出後](QA/qa-camstress2.png)
+![角色淡出後](dev/artifacts/QA/qa-camstress2.png)
 
 **圖 12 — 加上角色淡出後**（`armNow < 2.9` 隱藏、`> 3.2` 顯示）：同位置畫面乾淨。
 
 
 以下六張是六個 Boss 的近距離實拍（相機站在正前方 8 m、玩家角色已隱藏），用來驗證美術可讀性：
 
-![Ionic Golem](QA/qa-boss-golem.png)
+![Ionic Golem](dev/artifacts/QA/qa-boss-golem.png)
 
 **圖 13 — Ionic Golem**：巨大石像，離子鍵的 cyan 配色，雙臂舉起預備 `slam`。
 
-![Covalent Hydra](QA/qa-boss-hydra.png)
+![Covalent Hydra](dev/artifacts/QA/qa-boss-hydra.png)
 
 **圖 14 — Covalent Hydra**：三顆蛇頭 + 共價鍵的 green 配色，`volley` 扇形電弧。
 
-![Rift Tyrant](QA/qa-boss-tyrant.png)
+![Rift Tyrant](dev/artifacts/QA/qa-boss-tyrant.png)
 
 **圖 15 — Rift Tyrant**（提亮後）：紫灰甲片 + 胸口橙色 rift 光，原本在紫洞穴裡是全黑剪影。
 
-![Lattice Warden](QA/qa-boss-warden.png)
+![Lattice Warden](dev/artifacts/QA/qa-boss-warden.png)
 
 **圖 16 — Lattice Warden**（重做後）：八個角的立方離子 + 十二條邊 + 實心內塊，讀得出「晶格」。
 
-![Alloy Chimera](QA/qa-boss-chimera.png)
+![Alloy Chimera](dev/artifacts/QA/qa-boss-chimera.png)
 
 **圖 17 — Alloy Chimera**：合金的 gold 配色，`spiral` 旋轉噴射。
 
-![Giant Colossus](QA/qa-boss-colossus.png)
+![Giant Colossus](dev/artifacts/QA/qa-boss-colossus.png)
 
 **圖 18 — Giant Colossus**：最大的體型（2.5×）與最高血量（480），`summon` 分裂小分子。
 

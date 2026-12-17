@@ -25,12 +25,12 @@ export function stamp() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** 同時輸出到終端與 logs/deploy.log */
+/** 同時輸出到終端與 dev/artifacts/logs/deploy.log */
 export function log(msg, level = 'info') {
   const line = `[${stamp()}] ${level === 'error' ? 'ERROR' : level === 'warn' ? 'WARN ' : 'INFO '} ${msg}`;
   console.log(line);
   try {
-    const dir = path.join(ROOT, 'logs');
+    const dir = path.join(ROOT, 'dev', 'artifacts', 'logs');
     mkdirSync(dir, { recursive: true });
     appendFileSync(path.join(dir, 'deploy.log'), line + '\n', 'utf8');
   } catch {
@@ -47,9 +47,9 @@ export function runBuild() {
   return { ok: r.status === 0, output };
 }
 
-/** 執行 scripts/verify.mjs，回傳 { ok, output } */
+/** 執行 scripts/tests/verify.mjs，回傳 { ok, output } */
 export function runVerify() {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'verify.mjs')], {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'tests', 'verify.mjs')], {
     cwd: ROOT,
     encoding: 'utf8',
   });
@@ -110,13 +110,13 @@ export function builtSizeKB() {
 // ---- 最後良好版本回滾 ----
 // build.py 會直接覆寫 index.html / site/index.html，所以驗證失敗時本機產物已經壞了。
 // 保留一份「上次通過驗證」的成品，失敗即刻還原，本機預覽不會停留在壞版本。
-const GOOD = path.join(ROOT, 'logs', 'last-good.html');
+const GOOD = path.join(ROOT, 'dev', 'artifacts', 'logs', 'last-good.html');
 
 export function preserveLastGood() {
   try {
     const cur = path.join(ROOT, 'index.html');
     if (!existsSync(cur)) return false;
-    mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
+    mkdirSync(path.join(ROOT, 'dev', 'artifacts', 'logs'), { recursive: true });
     copyFileSync(cur, GOOD);
     return true;
   } catch {

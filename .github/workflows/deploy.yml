@@ -6,7 +6,7 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
-      - 'logs/**'
+      - 'dev/artifacts/logs/**'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         run: python build.py
 
       - name: 守門檢查
-        run: node scripts/verify.mjs
+        run: node scripts/tests/verify.mjs
 
       - name: 加入 .nojekyll
         run: touch site/.nojekyll

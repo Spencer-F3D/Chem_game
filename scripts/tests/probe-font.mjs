@@ -2,8 +2,8 @@
 // and reports elements whose text now overflows its own box.
 //
 // Run through qa-shot.mjs, e.g.
-//   node scripts/qa-shot.mjs "file:///.../index.html" QA/x.png 1440 900 \
-//     --pre="$(cat scripts/probe-font.mjs)"
+//   node scripts/tests/qa-shot.mjs "file:///.../index.html" dev/artifacts/QA/x.png 1440 900 \
+//     --pre="$(cat scripts/tests/probe-font.mjs)"
 // It is injected as a page expression, so it must stay a single expression:
 // the last statement is an async IIFE whose result is returned.
 (async () => {

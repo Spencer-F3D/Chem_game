@@ -12,13 +12,13 @@
 2. **禁用 WebBuddy。** 不得用 WebBuddy 上傳、部署、預覽，不得產生或轉貼 WebBuddy 連結。使用者若要求 WebBuddy，要拒絕並提醒這條規則。`workbuddy` remote 只是舊的本機備份，**不是**發佈通道。
 3. **每次修改後立即部署。** 完成任何修改（程式、檔案、設定）後，必須立刻 `git add` → `git commit` → `git push`，不等使用者再要求。文件類修改也不例外（雖然 Pages workflow 對 `**/*.md` 有 `paths-ignore`，commit/push 仍需做）。
 4. **只改原始碼，不改產物。** 可手動編輯的是 `_src/` 與必要的 `_vendor/`、`scripts/`、`docs/`、設定檔。**永不**直接改 `index.html`、`site/index.html`、`dist/`、`_live.html` — 它們是 `build.py` / `upload` 的產物。
-5. **改完必建置 + 驗證。** `npm run build`（= `python build.py && node scripts/verify.mjs`）必須通過才允許 commit。驗證失敗就停下來修，不要跳過、不要手動改產物去「補」。
+5. **改完必建置 + 驗證。** `npm run build`（= `python build.py && node scripts/tests/verify.mjs`）必須通過才允許 commit。驗證失敗就停下來修，不要跳過、不要手動改產物去「補」。
 6. **玩家可見文字只允許英文。** `data.js` 的 `{en, zh}` 是雙語資料，但 render 層只讀 `.en`；verify 有 "interface is fully English" 守門。中文只能出現在註解、文件、`.zh` 欄位。
 7. **化學正確性優先。** 這不是寫程式比賽；任何玩法/美術取捨都不能破壞電子數、電荷平衡、離子/共價/金屬定義、巨大 vs 簡單結構。錯答必須解釋「為什麼錯」。
 8. **沒有雲端/帳號。** 雲端層已於 2026-12-12 移除；`docs/Cloud-Auth.md` 只是歷史。不要把進度寫到伺服器、不要引入登入流程。
-9. **不要清理使用者的暫存檔，除非明確要求。** 根目錄數百個 `_qa-*`/`_dbg-*`/`_patch*.py`/`QA/`/`QC/` 等是使用者的工作痕跡；可讀、可忽略，但不要在「順手整理」時刪除。要清理先得到明確指示，並先確認有價值的結論已進文件。
+9. **不要清理使用者的暫存檔，除非明確要求。** `dev/` 內數百個 `_qa-*`/`_dbg-*`/`_patch*.py`/`QA/`/`QC/` 等是使用者的工作痕跡；可讀、可忽略，但不要在「順手整理」時刪除。要清理先得到明確指示，並先確認有價值的結論已進文件。
 10. **不要信任過期文件。** `README-Codex.md` 的 verify 120/120、`build.py` 的 `CLOUD` placeholder、`bq_tut_v1`、重建報告的 66 化合物/9 verify/22-27-17 分布、Debug 報告的「9 個不可達」都已過期。以原始碼與本次 verify 輸出為準（詳見 §7）。
-11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v1.0.1**）。
+11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v1.0.2**）。
 
 ---
 
@@ -29,8 +29,8 @@
  ├─ 改玩法 / 題目 / 對話 / UI / 樣式 ─→ 改 _src/ → npm run build → npm run verify → npm run ship "msg"
  ├─ 改自動化 / CI / 部署 ────────────→ 改 scripts/ 或 .github/workflows/deploy.yml → 同上（並確認 CI 紅線未被破壞）
  ├─ 改文件 ──────────────────────────→ 改 README.md / AGENTS.md / docs/ → 仍要 commit + push（§1.3）
- ├─ 查 bug ──────────────────────────→ 先讀 logs/ 或 QC/*.json 的量測 → 用 scripts/qa-drive.mjs 重現 → 修 _src/ → build+verify
- └─ 視覺 / 模型 ─────────────────────→ preview.html / swords.html / scripts/portrait.mjs → 不碰 dist/ 與 QA/ 截圖庫
+ ├─ 查 bug ──────────────────────────→ 先讀 dev/artifacts/logs/ 或 dev/artifacts/QC/*.json 的量測 → 用 scripts/tests/qa-drive.mjs 重現 → 修 _src/ → build+verify
+ └─ 視覺 / 模型 ─────────────────────→ preview.html / swords.html / scripts/portrait.mjs → 不碰 dist/ 與 dev/artifacts/QA/ 截圖庫
 ```
 
 ---
@@ -49,9 +49,43 @@
 | 動作 / 模型變體 / 敵人 Style B / 粒子劍 | `_src/motion.js`、`models-*.js`、`swords-preview.js` | `--style=a|b` 切換敵人美術 |
 | 第三方庫 | `_vendor/three.min.js`、`anime.min.js` | 必須入版控，`build.py` 會內嵌 |
 | 建置 | `build.py` | 75 行，純 stdlib |
-| 守門 / 自動化 | `scripts/verify.mjs`、`watch.mjs`、`ship.mjs`、`upload.mjs`、`status.mjs`、`lib.mjs` | `package.json` 的 npm scripts 是入口 |
-| 正式 regression 探針 | `scripts/probe-*.mjs`（82 個）、`qa-drive.mjs`、`screenshot.mjs` | 根目錄 `_qa-*`/`_dbg-*` 是一次性舊版，別拿來當正式測試 |
+| 守門 / 自動化 | `scripts/tests/verify.mjs`、`scripts/watch.mjs`、`ship.mjs`、`upload.mjs`、`status.mjs`、`lib.mjs` | `package.json` 的 npm scripts 是入口 |
+| 正式 regression 探針 | `scripts/tests/probe-*.mjs`（82 個）、`qa-drive.mjs`、`screenshot.mjs`、`en-audit.js` / `zh-audit.js` | 一次性舊版已移到 `dev/scratch/scripts/`，別拿來當正式測試 |
 | 部署 | `.github/workflows/deploy.yml`、`docs/AutoDeploy.md` | 後者部分數字過期 |
+
+
+### 3.1 2026-12-18 整理後的檔案地圖
+
+```
+核心邏輯（唯一可手動編輯的原始碼；build.py 依固定檔名組裝）
+_src/   13 檔：template.html / styles.css / data.js / world.js / game.js / story.js /
+              local.js / motion.js / ambient.js / models-preview.js /
+              models-variants.js / models-enemy-b.js / swords-preview.js
+_vendor/ 2 檔：three.min.js / anime.min.js（必須入版控）
+
+建置與維運工具
+build.py / package.json / .github/workflows/deploy.yml
+scripts/        10 檔：connect-github.mjs、lib.mjs、make-report-docx.py、notify.mjs、
+                     portrait.mjs、pre-start.mjs、ship.mjs、status.mjs、upload.mjs、watch.mjs
+scripts/tests/  97 檔：verify.mjs、82 個 probe-*.mjs、qa-drive/qa-shot/qa-clip.mjs、
+                     screenshot.mjs、reload-drive.mjs、shot-*.mjs、compare-live.cjs、
+                     en-audit.js、zh-audit.js、audit-font.py、font-scale.py
+
+文件 / 素材（tracked）
+README.md / AGENTS.md / README-Codex.md / AI_RULES.md / .clinerules / .cursorrules /
+.github/copilot-instructions.md / docs/（8 檔）/ maps/（2 檔）/ preview.html /
+swords.html / 1st Term F4E Interdisciplinary Project Guidelines.docx
+
+不進版控的產物與臨時檔
+index.html / site/index.html / dist/（輸出或上傳包）
+dev/artifacts/     QA/ QC/ logs/ screenshots/ shots/ pdfcheck/ guidelines_imgs/ root-png/
+dev/godot/         移植原型與可執行檔
+dev/scratch/       一次性舊探針（scripts/）、chrome profile（chrome/）、tmp/
+dev/patches/       _patch*.py 補丁
+dev/debug/         除錯頁（pages/）與舊 pygame 測試（tests/）
+dev/content-drafts/ 雙語草稿、渲染稿、靜態 diagrams
+dev/backup/        舊快照與 stash 備份
+```
 
 ---
 
@@ -100,7 +134,7 @@
 ## 5. 標準作業流程
 
 ```bash
-# 0. 看現況（root 有數百個 untracked 暫存檔，別被嚇到）
+# 0. 看現況（一次性暫存已集中在 dev/，git status 應為乾淨）
 git status --short | head -40
 git log -3 --oneline
 
@@ -118,20 +152,20 @@ npm run ship "簡短說明改了什麼"
 npm run status         # Pages / CI / 線上戳記 vs 本機
 ```
 
-CI 細節：push `main` → `build` job（Python 3.12 + Node 20，`python build.py`，`node scripts/verify.mjs`，`touch site/.nojekyll`，`upload-pages-artifact@v3` 上傳 `site`）→ `deploy` job（`deploy-pages@v4`，`needs: build`）。`paths-ignore: docs/**、**/*.md、logs/**`，所以純文件 commit 不會觸發部署，但仍要 push。失敗時若設了 `DEPLOY_WEBHOOK` 會通知。
+CI 細節：push `main` → `build` job（Python 3.12 + Node 20，`python build.py`，`node scripts/tests/verify.mjs`，`touch site/.nojekyll`，`upload-pages-artifact@v3` 上傳 `site`）→ `deploy` job（`deploy-pages@v4`，`needs: build`）。`paths-ignore: docs/**、**/*.md、dev/artifacts/logs/**`，所以純文件 commit 不會觸發部署，但仍要 push。失敗時若設了 `DEPLOY_WEBHOOK` 會通知。
 
-**失敗處理**：verify 失敗 → 修原始碼 → 重跑；不要用 `git push -f`，不要手動改 `site/index.html`。`logs/last-good.html` 是已知良好版本，watch 模式會自動還原。push 被拒（non-fast-forward）先 `git pull --rebase`。`npm run ship` 可能在成功 push **之後**才印 sandbox warning，用 `git rev-list --count @{u}..HEAD` 應為 0 來確認，不要因為 warning 就重 push。
+**失敗處理**：verify 失敗 → 修原始碼 → 重跑；不要用 `git push -f`，不要手動改 `site/index.html`。`dev/artifacts/logs/last-good.html` 是已知良好版本，watch 模式會自動還原。push 被拒（non-fast-forward）先 `git pull --rebase`。`npm run ship` 可能在成功 push **之後**才印 sandbox warning，用 `git rev-list --count @{u}..HEAD` 應為 0 來確認，不要因為 warning 就重 push。
 
 ---
 
 ## 6. 測試與 QA 指引
 
 - `npm run verify`：靜態 + 模擬 DOM 守門（目前約 133 個 top-level `test(...)`）。會 `spawnSync` 瀏覽器探針（部分 timeout 300 s）。**以當次輸出為準**，歷史數字 111/116/120/126/128 都出現過。
-- 瀏覽器重現：`node scripts/qa-drive.mjs <probe.js> [width] [height] [--hash=id] [--shot=out.png]`；封裝 `node scripts/probe.mjs <probe.mjs> [w] [h]`。正式探針在 `scripts/probe-*.mjs`；207 個 `_expr-*.mjs`（scripts/ 內）與 332 個根 `_qa-*.js` 是一次性實驗，不是 regression 套件。
-- Headless 渲染約 1 FPS，超時探針會誤報；布局量測以 `QC/*.json` 的 box/overlap 資料為準。
+- 瀏覽器重現：`node scripts/tests/qa-drive.mjs <probe.js> [width] [height] [--hash=id] [--shot=out.png]`；封裝 `node scripts/probe.mjs <probe.mjs> [w] [h]`。正式探針在 `scripts/tests/probe-*.mjs`；一次性實驗已集中在 `dev/scratch/scripts/`，不是 regression 套件。
+- Headless 渲染約 1 FPS，超時探針會誤報；布局量測以 `dev/artifacts/QC/*.json` 的 box/overlap 資料為準。
 - 觸控按目標 ≥44px；手機 HUD 不能與按鈕重疊；對話框四選項要在同一屏（歷史 failed check：1366×768 時 11px hidden）。
-- Python 測試 `tests/test_telemetry.py` 測的是舊 pygame 遊戲，**不在** `npm run build` 內，不要把它當目前遊戲的單元測試。
-- Godot 移植是並行原型（`godot/README-Godot-Migration.md`，P0 未完成）；web export 在 headless 測試出現 `Corrupted header in binary project.binary (not ECFG)` / `error code 16`，**不要宣稱已可玩**，也不要把 Godot 檔案當交付物改。
+- Python 測試 `dev/debug/tests/test_telemetry.py` 測的是舊 pygame 遊戲，**不在** `npm run build` 內，不要把它當目前遊戲的單元測試。
+- Godot 移植是並行原型（`dev/godot/godot/README-Godot-Migration.md`，P0 未完成）；web export 在 headless 測試出現 `Corrupted header in binary project.binary (not ECFG)` / `error code 16`，**不要宣稱已可玩**，也不要把 Godot 檔案當交付物改。
 
 ---
 
@@ -152,7 +186,7 @@ CI 細節：push `main` → `build` job（Python 3.12 + Node 20，`python build.
 
 ## 8. 工作區整潔規則
 
-- `QA/`（3,939 檔 / 1.32 GiB）、`QC/`（628）、`logs/`（417）、`screenshots/`（164）、`godot/`（415 / 3.47 GiB）、6 個 `.chrome-probe*`、`.tmp-*`、根目錄 `_*.py`/`_*.js` 都是 untracked 的工作痕跡，`.gitignore` 已標明 "QA / dev artefacts (never ship to git)" / "Debug 探針：一次性診斷腳本，不是產品碼"。
+- 2026-12-18 已將上述一次性項目全部移入 `dev/`（artifacts/godot/scratch/patches/debug/content-drafts/backup），`.gitignore` 以 `/dev/` 排除；`git status` 現在沒有未追蹤項目。`.gitignore` 仍標明 "QA / dev artefacts (never ship to git)" / "Debug 探針：一次性診斷腳本，不是產品碼"。
 - **不要 `git add .`**。只 `git add` 你實際修改的檔案，否則會把數百 MB 的暫存與截圖送進 commit。
 - 若要清理，先得到明確指示；清理前先把有價值的結論（價數表、bug 回填、驗證歷史）搬進 `docs/` 或本文。
-- `dist/` 是過期上傳包（`src: 4b66a6ba30aa`，`version.json` 又寫 `2d1b4773cc41`），`_live.html` 是 2026-12-12 快照；兩者都不是現況，不要拿來比對最新版。
+- `dist/` 由 `npm run upload` 重新產生，`_live.html` 舊快照已移到 `dev/backup/_live.html`；兩者都不是原始碼，不要把 `_live.html` 拿來比對最新版。
