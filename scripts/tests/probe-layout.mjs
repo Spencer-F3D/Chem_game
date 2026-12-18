@@ -1,7 +1,7 @@
 // Layout-safety probe: a font lift is only safe if nothing clips, overlaps or
 // pushes out of the viewport. Checks four failure modes on the live page.
 //
-//   node scripts/tests/qa-shot.mjs "file:///.../index.html" dev/artifacts/QA/x.png 1440 900 \
+//   node scripts/tests/qa-shot.mjs "file:///.../index.html" qa-x.png 1440 900 \
 //     --jsfile=scripts/tests/probe-layout.mjs
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

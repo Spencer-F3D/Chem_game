@@ -62,5 +62,8 @@ _dbg-*.js
 _probe_*.mjs
 _probe_*.js
 
-# 整理後的一次性工作痕跡（全部不入版控）
+# 整理後的一次性工作痕跡（已清除；保留規則防呆）
 /dev/
+
+# 本機 rollback 快照（watch 模式自動產生）
+/.last-good.html

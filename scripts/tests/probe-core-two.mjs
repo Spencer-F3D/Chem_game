@@ -1,7 +1,7 @@
 /* Probe: the core chain is two hands-on steps, and everything else is bonus.
    Run:
-     node scripts/tests/qa-shot.mjs "file:///.../index.html" dev/artifacts/QA/core-1440.png 1440 900 --jsfile=scripts/tests/probe-core-two.mjs
-     node scripts/tests/qa-shot.mjs "file:///.../index.html" dev/artifacts/QA/core-360.png 360 640 --jsfile=scripts/tests/probe-core-two.mjs
+     node scripts/tests/qa-shot.mjs "file:///.../index.html" qa-core-1440.png 1440 900 --jsfile=scripts/tests/probe-core-two.mjs
+     node scripts/tests/qa-shot.mjs "file:///.../index.html" qa-core-360.png 360 640 --jsfile=scripts/tests/probe-core-two.mjs
 */
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

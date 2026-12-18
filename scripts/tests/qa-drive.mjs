@@ -40,9 +40,9 @@ if (!probeFile) {
 const W = Number(positional[1] || 1440);
 const H = Number(positional[2] || 900);
 const hash = flags.hash ? '#' + flags.hash : '';
-/* --page lets a run target a different build, e.g. the untouched pre-change
-   snapshot in dev/artifacts/dev/artifacts/QA/backup/index.html.orig, so before/after crops come from the
-   same driver, viewport and probe instead of two different harnesses. */
+/* --page lets a run target a different build (e.g. a saved pre-change snapshot),
+   so before/after crops come from the same driver, viewport and probe instead of
+   two different harnesses. Historical snapshots were removed in the 2026-12-18 cleanup. */
 const PAGE = flags.page ? path.resolve(ROOT, flags.page) : path.join(ROOT, 'index.html');
 /* --query lets a run reach the game's own feature overrides, and the one that
    matters for layout QA is ?touch=1. Without it every "phone" measurement was

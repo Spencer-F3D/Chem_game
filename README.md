@@ -10,8 +10,8 @@
 
 | 項目 | 內容 |
 |---|---|
-| 專案名 | 鍵界 Bond Quest（`package.json`: `bond-quest` **v1.0.4**, private, ESM, Node ≥18） |
-| 版本號 | **v1.0.4**（`V主.次.修`；每次改動都遞增，規則見 §11） |
+| 專案名 | 鍵界 Bond Quest（`package.json`: `bond-quest` **v1.0.5**, private, ESM, Node ≥18） |
+| 版本號 | **v1.0.5**（`V主.次.修`；每次改動都遞增，規則見 §11） |
 | 類型 | 單檔、離線、靜態網頁 3D 化學學習遊戲（Three.js + WebGL，Genshin 式動作/獎勵循環） |
 | 學科 | 化學鍵：離子鍵 / 共價鍵 / 金屬鍵、點與叉（dot-and-cross）圖、迷思概念 |
 | 語言 | 玩家可見文字**全英文**（`data.js` 的 `{en, zh}` 只是資料，render 層只讀 `.en`） |
@@ -21,7 +21,7 @@
 | 唯一可編輯原始碼 | `_src/`（13 檔），加上 `_vendor/`（第三方庫，需入版控） |
 | 守門檢查 | `node scripts/tests/verify.mjs`（靜態 + 模擬 DOM；目前原始碼內約 133 個 `test(...)`，以實際執行輸出為準） |
 | 存檔 | 只用 `localStorage`，沒有帳號/雲端/網路：`bq_guest_v1`、`bq_combat_v1`、`bq_tut_v3`、`bq_mute` 等 |
-| 目前 git 狀態 | 本輪已重設為 `Spencer-F3D/Chem_game` 的**全新初始提交**（舊提交已刪除；見 §9）；一次性暫存已集中至 `dev/`（`.gitignore` 排除，不入 git） |
+| 目前 git 狀態 | 本輪已重設為 `Spencer-F3D/Chem_game` 的**全新初始提交**（舊提交已刪除；見 §9）；一次性工作痕跡已於 2026-12-18 清除（結論見 `docs/Cleanup-Notes-2026-12-18.md`） |
 
 **一句話定位**：這是一個香港 F.4E 跨學科專案的「化學鍵複習工具」——不是寫程式比賽作品；化學正確性與教學迴圈優先於戰鬥與美術。
 
@@ -101,7 +101,7 @@ UI 結構：`#scene` canvas、`#hud`（z5）、`#scrim`（z33）、`#topbar`（�
 
 | 項目 | 權威/原始碼 | 其他檔案的說法 | 結論 |
 |---|---|---|---|
-| 化合物 | `_src/data.js:48-383` 的 `COMPOUNDS` 有 **67** 筆（逐塊計數），`bond:` 分布 23/27/17；圖庫說「67 compounds / 317 question steps」 | 舊問答匯出 `dev/content-drafts/bond-quest-all-questions-complete.txt`、`bond-quest-chemistry-all.txt` 與重建報告說 66 | **原始碼的 67 是現況**；66 集是較早快照，差一筆 SiO₂（67 集有，標 giantcov；NH₄Cl 兩集都有） |
+| 化合物 | `_src/data.js:48-383` 的 `COMPOUNDS` 有 **67** 筆（逐塊計數），`bond:` 分布 23/27/17；圖庫說「67 compounds / 317 question steps」 | 舊問答匯出與重建報告曾說 66（原始檔已清除，差異見清理紀錄） | **原始碼的 67 是現況**；66 集是較早快照，差一筆 SiO₂（67 集有，標 giantcov；NH₄Cl 兩集都有） |
 | 66 vs 67 | 67 集：`extracted_questions.md`、`verify-full.txt`、`baseline-verify-now.txt`、`summary-en.txt` | 66 集：上述兩個 txt 與重建報告 | 舊文件引用 66 時要標註日期；新文件一律用 67 |
 | 鍵類型分布 | 原始碼 67 筆＝**23 離子 / 27 共價 / 17 金屬** | 66 集 23/26/17；重建報告 22/27/17 | 以原始碼為準；報告的離子清單漏了 NH₄Cl，並少算 SiO₂ |
 | 點叉圖 | `DOTCROSS` **15** 個（`data.js:412`） | 圖庫說 15，一致 | 一致 |
@@ -112,7 +112,7 @@ UI 結構：`#scene` canvas、`#hud`（z5）、`#scrim`（z33）、`#topbar`（�
 
 代表性答案重點（問答匯出）：NaCl 的 Cl 有 4 對孤對、0 對鍵對＝8 e⁻，離子鍵、巨大晶格；H₂O 在 O 周圍 2 孤 + 2 鍵（鍵對只算一次）＝8；HCl 在 Cl 上有 3 對孤對，純 HCl 是分子氣體不導電，溶水後才導電；NH₄Cl 全由非金屬組成但仍是離子鍵（NH₄⁺ 內共價，NH₄⁺···Cl⁻ 晶格）；BF₃ 的 B 只有 3 對鍵對＝6 e⁻、沒有孤對（缺電子）；N₂ 是三鍵且每個 N 各 1 對孤對；CO₂ 是兩個雙鍵、電子定位不導電；C₆₀ 是分子固體不是巨大共價；鑽石/石墨才是巨大共價，石墨層內導電。15 則迷思包含「NaCl 因是小分子所以共價」、「相同原子間轉移電子」、「鍵必須兩種不同原子」、「雙鍵等於兩個單鍵」、「每個鍵算兩次」等。
 
-完整問答/圖表靜態產物：`dev/content-drafts/bond-quest-all-questions-complete.txt`、`bond-quest-chemistry-part01..06.txt`、`chem-prose*.md`、`chem-zh*.md`、`bond-quest-all-diagrams.html`（712 KB，含內嵌 SVG 點叉圖、選項 `li.ok`/`li.trap`）。
+完整問答/圖表靜態產物已隨 `dev/` 清除；現況口徑以 `_src/data.js` 為準，歷史差異見 `docs/Cleanup-Notes-2026-12-18.md`。
 
 ---
 
@@ -153,37 +153,17 @@ preview.html / swords.html   獨立模型/粒子預覽頁
 
 | 路径 | 內容 | 可否刪除 |
 |---|---|---|
-| `index.html` (2.1 MB) | `build.py` 最新產物，本機預覽用；`<head>` 含 `build:` 時間、`src:` 戳記與 `ver: 1.0.4` | 可重建 |
+| `index.html` (2.1 MB) | `build.py` 最新產物，本機預覽用；`<head>` 含 `build:` 時間、`src:` 戳記與 `ver: 1.0.5` | 可重建 |
 | `site/index.html` | CI 上傳的 Pages 產物 | 可重建 |
 | `dist/` (4 檔) | `npm run upload` 產生的上傳包；`version.json` 含 `appVersion` 與建置戳記。`build.py` 不會更新它 | 可重建 |
 
-### 4.3 `dev/` — 一次性暫存與產物（全部 untracked，`.gitignore` 排除）
+### 4.3 已清除的一次性工作痕跡
 
-2026-12-18 依用途集中；原本散在根目錄、`scripts/`、`QA/`、`QC/`、`godot/` 的數百 MB 工作痕跡全部移入這裡，`git status` 不再出現未追蹤噪音。**不要 `git add dev/`**。
+2026-12-18 依使用者明確指示刪除整個 `dev/`（約 6 GiB：Godot 移植、QA 截圖、Chrome profile、舊探針與草稿）。仍有參考價值的結論已摘錄到 [`docs/Cleanup-Notes-2026-12-18.md`](docs/Cleanup-Notes-2026-12-18.md)；原始暫存檔不再保留。
 
-```
-dev/
-├── artifacts/    唯讀產物與量測
-│   ├── QA/       3,939 檔 / 1.3 GiB：舊版 Puppeteer 截圖與一次性裁剪腳本
-│   ├── QC/       628 檔 / 147 MiB：響應式視口量測 JSON + PNG、新手指介面報告
-│   ├── logs/     417 檔 / 155 MiB：deploy.log、verify 快照、last-good.html
-│   ├── screenshots/ / shots/ / pdfcheck/ / guidelines_imgs/ / root-png/
-│   │             簡報截圖、角色多角度、指南 PDF 頁與插圖
-├── godot/        Godot 移植原型（415 檔 / 3.47 GiB）與可執行檔；非交付物
-├── scratch/     一次性腳本與瀏覽器臨時檔
-│   ├── scripts/  332 個 `_qa-*.js`、86 個 `_dbg-*`、28 個 `_probe*` 等舊探針，以及 `_redesign.py`／`_sheet*.py`／`guidelines_extract.py`／`_shots.ps1`／`_smoke-pre.js` 等零散草稿
-│   ├── chrome/   6 個 `.chrome-probe*` 臨時 profile
-│   └── tmp/      `.tmp-*`、組織腳本、`.runtime/`、`__pycache__/`
-├── patches/      71 個 `_patch*.py` 與 `_enemy_patch*.py` 一次性字串補丁
-├── debug/        `pages/` 除錯頁、`tests/` 舊 pygame `test_telemetry.py`
-├── content-drafts/ 雙語問答txt、渲染稿、靜態 diagrams HTML、回饋草稿
-└── backup/       `_live.html` 舊線上快照、`.tmp-stash-backup/` stash 備份
-```
+**可放心重建**：`dist/`、`site/`、`index.html`（由 `build.py` / `npm run upload` 產生）。
+**必須保留**：所有 tracked files，尤其 `scripts/tests/verify.mjs` 與 82 個 `scripts/tests/probe-*.mjs`。
 
-其中仍有參考價值：`dev/debug/recheck_formulas.py` 的權威價數表、`dev/scratch/tmp/_tmp_prompt_full.txt` 的 5 個桌面 bug 紀錄、`dev/scratch/tmp/.tmp-diff-js.txt` 的 finisher 文案移除原因、以及 `dev/artifacts/logs/` 的驗證歷史。清理前請先摘錄到 `docs/`。
-
-**可放心刪除**：整個 `dev/` 與 `dist/`、`site/`、`index.html`（若願意重建）。
-**必須保留**：所有 tracked files，尤其 `scripts/tests/verify.mjs` 與 82 個 `scripts/tests/probe-*.mjs`（它們取代了一次性探針）。
 
 ---
 
@@ -211,22 +191,22 @@ npm run connect -- <user>   # 初次設定 origin / main / 首次推送
 npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 ```
 
-`verify.mjs` 會 `spawnSync` 多個瀏覽器探針（部分 timeout 300 s），所以 **可能跑很久且一開始沒有輸出**；不要誤以為當掉就中斷。失敗時 `watch` 模式會把 `dev/artifacts/logs/last-good.html` 還原到本機產物並中止推送。
+`verify.mjs` 會 `spawnSync` 多個瀏覽器探針（部分 timeout 300 s），所以 **可能跑很久且一開始沒有輸出**；不要誤以為當掉就中斷。失敗時 `watch` 模式會把 `.last-good.html` 還原到本機產物並中止推送。
 
 ### 5.3 CI / 部署
 
-`.github/workflows/deploy.yml`：push 到 `main`（忽略 `docs/**`、`**/*.md`、`dev/artifacts/logs/**`）或手動觸發 → checkout@v4 → Python 3.12 → Node 20 → `python build.py` → `node scripts/tests/verify.mjs` → `touch site/.nojekyll` → `upload-pages-artifact@v3`（上傳 `site`）→ `deploy-pages@v4`。權限 `contents:read / pages:write / id-token:write`；concurrency group `pages`，`cancel-in-progress: true`；失敗時若設了 `secrets.DEPLOY_WEBHOOK` 會 POST 通知。`deploy` job `needs: build`，所以建置失敗不可能上線，最壞只是線上停在上一版。
+`.github/workflows/deploy.yml`：push 到 `main`（忽略 `docs/**`、`**/*.md`）或手動觸發 → checkout@v4 → Python 3.12 → Node 20 → `python build.py` → `node scripts/tests/verify.mjs` → `touch site/.nojekyll` → `upload-pages-artifact@v3`（上傳 `site`）→ `deploy-pages@v4`。權限 `contents:read / pages:write / id-token:write`；concurrency group `pages`，`cancel-in-progress: true`；失敗時若設了 `secrets.DEPLOY_WEBHOOK` 會 POST 通知。`deploy` job `needs: build`，所以建置失敗不可能上線，最壞只是線上停在上一版。
 
 ---
 
 ## 6. QA 與測試
 
 - **主力守門**：`scripts/tests/verify.mjs`（3,866 行 / 248 KB，約 133 個 top-level `test(...)`）：檢查產物體積 ≥600 KB、無殘留 `/*__...__*/` 佔位符、`<script>` 平衡、關鍵 UI node、三支以上 JS `node --check`、英文 UI gate、雙語資料非空、字級下限、CSS 括號/字串、教學 5 步、每化合物題目、決鬥算術、4 区域、recap/waypoint/summary 一致性、Escape 關閉與 focus restore、44px 觸控目標、手機 HUD 不重疊、點叉括号按鈕與電子數審計、迷思 ≥3 且 bilingual、C₆₀/NH₄Cl/離子定義 edge case、gacha pool、中文拼字與 typo 檢查等。
-- **歷史驗證數字**：`verify-full.txt` 116/116（1943 KB）、`baseline-verify.txt` 111/111（1831 KB）、`baseline-verify-now.txt` 128/128（2113 KB）、`dev/artifacts/logs/deploy.log` 有 115/116 的失敗快照（對話框第四選項 11px 被切，觸發 `WARN 已還原本機產物到上一個良好版本 / 已中止：不會產生上傳包`）。`README-Codex.md` 的「120/120」已落後。
-- **瀏覽器探針**：`scripts/tests/qa-drive.mjs <probe.js> [w] [h]` 透過 CDP 在真實頁面注入 JS；`scripts/tests/qa-shot.mjs`、`qa-clip.mjs`、`screenshot.mjs`、`reload-drive.mjs`、`shot-*.mjs`，另有 ImageMagick 用的 `scripts/portrait.mjs`；82 個 tracked `probe-*.mjs` 是正式 regression 探針，一次性版本已移入 `dev/scratch/scripts/`。
-- **Python 單元測試**：`dev/debug/tests/test_telemetry.py`（175 行，`unittest`，需 `pygame`，import `main_game`）測的是**舊的 pygame/webcam 遊戲**的 dodge 歸屬與 baseline，與目前的 Three.js 遊戲無關，也不在 `npm run build` 內。
-- **QC 量測**：`dev/artifacts/QC/*.json` + `dev/artifacts/QC/*.png` 成對，記錄各視口下 `ok`、box/overlap/clipped text；`dev/artifacts/QC/新手介面檢查報告.md`（19.5 KB）是新手介面檢查報告。
-- **Godot 移植**：`dev/godot/godot/README-Godot-Migration.md`（2026-11-27）明確說是並行原型、不影響交付，P0 導出/checklist 尚未勾選。headless audit 通過（`nodes=20 bad_scripts=0`，zone/interact/modal 都 OK），但 `dev/godot/godot/debug/console.log` 記錄 web build 啟動失敗：`ERROR: Corrupted header in binary project.binary (not ECFG)` / `Couldn't load file 'res://project.binary', error code 16` / `Error: Couldn't load project data at path "/". Is the .pck file missing?`。**不要宣稱 Godot 版已可玩**。
+- **歷史驗證數字**：`verify-full.txt` 116/116（1943 KB）、`baseline-verify.txt` 111/111（1831 KB）、`baseline-verify-now.txt` 128/128（2113 KB）、歷史的 115/116 失敗快照（已清除，結論見清理紀錄）（對話框第四選項 11px 被切，觸發 `WARN 已還原本機產物到上一個良好版本 / 已中止：不會產生上傳包`）。`README-Codex.md` 的「120/120」已落後。
+- **瀏覽器探針**：`scripts/tests/qa-drive.mjs <probe.js> [w] [h]` 透過 CDP 在真實頁面注入 JS；`scripts/tests/qa-shot.mjs`、`qa-clip.mjs`、`screenshot.mjs`、`reload-drive.mjs`、`shot-*.mjs`，另有 ImageMagick 用的 `scripts/portrait.mjs`；82 個 tracked `probe-*.mjs` 是正式 regression 探針，一次性版本已清除。
+- **Python 單元測試**：舊 pygame 測試已隨 `dev/` 清除；它與目前的 Three.js 遊戲無關，也不在 `npm run build` 內。
+- **QC 量測**：原始 JSON/PNG 已清除；桌面 1280×667 的真實流程量測結論見 `docs/Cleanup-Notes-2026-12-18.md`。
+- **Godot 移植**：原型與文件已清除；P0 未完成、web export 無法啟動，**不要宣稱 Godot 版已可玩**，詳情見清理紀錄。
 
 ---
 
@@ -254,9 +234,6 @@ npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 | `docs/Chemistry-Gameplay-Rebuild-Report.md` | 說 9/9 verify（1501 KB）、22/27/17 鍵分布、6 或 10 個 traps、OneDrive 路徑、TUT_KEY `bq_tut_v2`、王名 Giant Colossus/Alloy Chimera；多處與現況不符 |
 | `docs/Debug-Report-2026-11-29.md` | 說 9 個化合物不可達、`boss count 3 vs 6`；後續重建報告已改為全部可達、6 隻王 |
 | `docs/Cloud-Auth.md` | 標明 2026-12-12 已停用，內文 API/RLS 只是歷史 |
-| `dev/content-drafts/bond-quest-all-questions-complete.txt` | 89 個 node 的組成加總只有 87；化合物 66 個，與 67 集並存 |
-| 靜態 `dev/content-drafts/bond-quest-all-diagrams.html` | 標題 67 compounds / 14 glossary，與 `data.js` 的 48 COMPOUNDS / 13 GLOSSARY 口徑不同 |
-| `dev/godot/godot/README-Godot-Migration.md` | 2026-11-27 的 P0 尚未完成；web export 在 headless 測試無法載入 |
 
 ---
 
@@ -264,7 +241,7 @@ npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 
 - 本輪（2026-12-17）依使用者指示**刪除舊 git 提交**：新 repo `Spencer-F3D/Chem_game` 只有一個全新的初始提交（見 `git log -1`）；舊 repo 只作備份，不再是 `origin`。
 - 先前未提交的 `_src/game.js`、`_src/story.js`、`_src/styles.css`、`_src/template.html`、`scripts/tests/verify.mjs` 修改，已連同本輪整理／文件／版本更新一起 `npm run build` + commit。
-- 2026-12-18 依用途整理工作區：97 個正式測試檔集中到 `scripts/tests/`（相對路徑已修正，`npm run build` 為 133/133），約 850 個一次性項目集中到 `dev/` 並由 `.gitignore` 排除。`git status` 目前沒有未追蹤項目；**不要 `git add .`**，只 add 實際修改的檔案。
+- 2026-12-18 依用途整理工作區：97 個正式測試檔集中到 `scripts/tests/`（相對路徑已修正，`npm run build` 為 133/133），約 850 個一次性項目已於同日清除。`git status` 目前沒有未追蹤項目；**不要 `git add .`**，只 add 實際修改的檔案。
 - 遠端：`origin` = `https://github.com/Spencer-F3D/Chem_game.git`（Pages 官方通道）；`backup` = 舊 repo（只作備份，不發佈）；`workbuddy` = 舊本機資料夾。
 
 ---
@@ -275,14 +252,14 @@ npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 - 想查操作規則 → [`AGENTS.md`](AGENTS.md)、[`AI_RULES.md`](AI_RULES.md)、[`.github/copilot-instructions.md`](.github/copilot-instructions.md)（後三者內容相同）。
 - 想查需求/評分 → [`1st Term F4E Interdisciplinary Project Guidelines.docx`](1st Term F4E Interdisciplinary Project Guidelines.docx)、[`docs/BondRealm_Game_Requirements.md`](docs/BondRealm_Game_Requirements.md)。
 - 想查部署 → [`docs/AutoDeploy.md`](docs/AutoDeploy.md)（注意過期處）、[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。
-- 想查除錯歷史 → [`docs/Debug-Report-2026-11-29.md`](docs/Debug-Report-2026-11-29.md)、[`dev/artifacts/logs/deploy.log`](dev/artifacts/logs/deploy.log)。
+- 想查除錯歷史 → [`docs/Debug-Report-2026-11-29.md`](docs/Debug-Report-2026-11-29.md)、[`docs/Cleanup-Notes-2026-12-18.md`](docs/Cleanup-Notes-2026-12-18.md)。
 - 想重跑 QA → `npm run verify`，再用 `node scripts/tests/qa-drive.mjs <probe.js> [w] [h]`。
 
 ---
 
 ## 11. 版本號規則（V主.次.修）
 
-現行版本：**v1.0.4**（2026-12-18 清掉最後 3 個根目錄殘留暫存；v1.0.3 補齊零散 Python 草稿，v1.0.2 首次工作區整理，v1.0.1 為遷移版本）。
+現行版本：**v1.0.5**（2026-12-18 清除全部 `dev/` 歷史工作痕跡；v1.0.3 補齊零散 Python 草稿，v1.0.2 首次工作區整理，v1.0.1 為遷移版本）。
 
 唯一來源是 [`package.json`](package.json) 的 `version`。格式 `V主.次.修`（語義化版本）：
 
@@ -295,9 +272,9 @@ npm run status       # 比對 Pages / CI / 線上戳記與本機版本
 | 顯示位置 | 來源／機制 |
 |---|---|
 | `package.json` | `version` 欄位（改這裡） |
-| HTML `<head>` | `build.py` 注入 `<!-- build: … | ver: 1.0.4 -->` |
+| HTML `<head>` | `build.py` 注入 `<!-- build: … | ver: 1.0.5 -->` |
 | `<meta name="application-version">` | `_src/template.html` 的 `__BQ_VERSION__`，由 `build.py` 取代 |
-| 開始畫面 | `#appVersion`（`v1.0.4`，玩家可見） |
+| 開始畫面 | `#appVersion`（`v1.0.5`，玩家可見） |
 | `dist/version.json` / `site/version.json` | `npm run upload` 寫入 `appVersion` |
-| `npm run status` | 印出 `專案版本 v1.0.4` |
+| `npm run status` | 印出 `專案版本 v1.0.5` |
 | 本文件與 [`AGENTS.md`](AGENTS.md) | §0／§1 的版本行 |

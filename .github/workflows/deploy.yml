@@ -6,7 +6,6 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
-      - 'dev/artifacts/logs/**'
   workflow_dispatch:
 
 permissions:

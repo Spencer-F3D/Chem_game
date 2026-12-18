@@ -25,17 +25,10 @@ export function stamp() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** 同時輸出到終端與 dev/artifacts/logs/deploy.log */
+/** 输出到终端；历史 deploy.log 已随 dev/ 清理删除 */
 export function log(msg, level = 'info') {
   const line = `[${stamp()}] ${level === 'error' ? 'ERROR' : level === 'warn' ? 'WARN ' : 'INFO '} ${msg}`;
   console.log(line);
-  try {
-    const dir = path.join(ROOT, 'dev', 'artifacts', 'logs');
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(path.join(dir, 'deploy.log'), line + '\n', 'utf8');
-  } catch {
-    // 寫日誌失敗不影響主流程
-  }
 }
 
 /** 執行 build.py，回傳 { ok, output } */
@@ -110,13 +103,12 @@ export function builtSizeKB() {
 // ---- 最後良好版本回滾 ----
 // build.py 會直接覆寫 index.html / site/index.html，所以驗證失敗時本機產物已經壞了。
 // 保留一份「上次通過驗證」的成品，失敗即刻還原，本機預覽不會停留在壞版本。
-const GOOD = path.join(ROOT, 'dev', 'artifacts', 'logs', 'last-good.html');
+const GOOD = path.join(ROOT, '.last-good.html');
 
 export function preserveLastGood() {
   try {
     const cur = path.join(ROOT, 'index.html');
     if (!existsSync(cur)) return false;
-    mkdirSync(path.join(ROOT, 'dev', 'artifacts', 'logs'), { recursive: true });
     copyFileSync(cur, GOOD);
     return true;
   } catch {

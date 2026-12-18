@@ -1,6 +1,6 @@
 {
   "name": "bond-quest",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "鍵界 Bond Quest — 化學鍵 3D 開放世界學習遊戲",
   "type": "module",
