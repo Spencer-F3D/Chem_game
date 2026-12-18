@@ -63,6 +63,11 @@ const WORLD = (function () {
   const nodeMeshes = new Map();
   let windmillRotor;
   const TOWN = { left: -29, right: 29, front: -3, back: -46, elevation: 0.6 };
+  /* Terrain grid shared by the mesh and by vegetation placement. 168 segments
+     give 2.5 m cells: fine enough for the new spurs, still far cheaper than a
+     per-blade collider or a second high-resolution height field. */
+  const TERRAIN_SIZE = 420;
+  const TERRAIN_SEG = 168;
 
   function townDistance(x, z) {
     return Math.hypot(Math.max(0, TOWN.left - x, x - TOWN.right),
@@ -231,6 +236,51 @@ const WORLD = (function () {
     return material;
   }
 
+  /* A wind variant that reads per-instance attributes instead of deriving
+     every blade's motion from its world position. Three incommensurate sine
+     rates plus a per-blade bearing give continuous, non-locked swaying without
+     a per-frame CPU loop; the geometry stays one draw call. */
+  function makeWindGrassMaterial(options) {
+    const mat = animeToonMaterial(Object.assign({}, options, { wind: false }));
+    const baseCompile = mat.onBeforeCompile;
+    mat.onBeforeCompile = function (shader, renderer) {
+      baseCompile.call(mat, shader, renderer);
+      shader.uniforms.uAnimeWindTime = mat.userData.windTime || { value: 0 };
+      shader.vertexShader = shader.vertexShader.replace(
+        'void main() {',
+        'attribute vec4 aWindParams;\nattribute vec4 aWindDetail;\nuniform float uAnimeWindTime;\nvoid main() {'
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        [
+          'vec3 transformed = vec3( position );',
+          'float animeBlade = smoothstep( 0.0, 0.86, position.y );',
+          'animeBlade *= animeBlade;',
+          'float t = uAnimeWindTime;',
+          'float phase = aWindParams.x;',
+          'float speed = aWindParams.y;',
+          'float amp = aWindParams.z;',
+          'float dir = aWindParams.w;',
+          'float gust = aWindDetail.x;',
+          'float gustPhase = aWindDetail.y;',
+          'float w1 = sin( t * speed + phase );',
+          'float w2 = sin( t * speed * 1.618034 + phase * 2.413 + position.y * 1.6 );',
+          'float w3 = sin( t * ( speed * 0.618034 + 0.37 ) + gustPhase );',
+          'float sway = ( w1 * 0.58 + w2 * 0.27 + w3 * 0.15 ) * amp * gust;',
+          'float crossWave = ( sin( t * speed * 1.31 + phase * 1.91 ) * 0.62',
+          '                  + sin( t * speed * 2.17 + gustPhase * 0.77 ) * 0.38 ) * amp * 0.42;',
+          'vec2 wdir = vec2( cos( dir ), sin( dir ) );',
+          'vec2 wvec = wdir * sway + vec2( -wdir.y, wdir.x ) * crossWave;',
+          'transformed.x += wvec.x * animeBlade;',
+          'transformed.z += wvec.y * animeBlade;',
+          'transformed.y -= abs( sway ) * animeBlade * 0.10;'
+        ].join('\n')
+      );
+    };
+    mat.customProgramCacheKey = function () { return 'anime-toon-grass-wind-detail-v2'; };
+    return mat;
+  }
+
   function toonMat(color, emissive, options) {
     const params = Object.assign({ color: color, gradientMap: TOON }, options || {});
     if (emissive) {
@@ -288,8 +338,24 @@ const WORLD = (function () {
     const wA = zoneWeight(x, z, 'A');
     const wC = zoneWeight(x, z, 'C');
     const wD = zoneWeight(x, z, 'D');
-    let h = (fbm(x * 0.011 + 11.3, z * 0.011 + 7.7) - 0.5) * 9;
-    h += wC * Math.pow(Math.max(0, fbm(x * 0.019, z * 0.019) - 0.40), 1.5) * 95;
+    /* Domain-warped fbm: the old fixed-frequency field repeated visibly and
+       every ridge leaned the same way. Warping the sample point with a slower
+       field bends the contours into irregular spurs while all octaves stay
+       continuous, so there are no hard steps for collision to catch on. */
+    const wx = (fbm(x * 0.0037 + 11.3, z * 0.0037 + 7.7) - 0.5) * 36;
+    const wz = (fbm(x * 0.0037 - 19.1, z * 0.0037 + 4.2) - 0.5) * 36;
+    let h = (fbm((x + wx) * 0.0095, (z + wz) * 0.0095) - 0.5) * 8.5;
+    h += (fbm((x - wx * 0.4) * 0.024 + 3.7, (z + wz * 0.4) * 0.024 - 6.1) - 0.5) * 1.8;
+    /* Metallic Mountains: a ridged field instead of one smooth bump. `ridge`
+       peaks along crooked crests and falls away on both sides, so the flank
+       slope varies along the ridge instead of repeating one cone. The power
+       keeps the feet gentle and the crests narrow without a cut edge. */
+    const mx = (fbm(x * 0.0055 + 13.7, z * 0.0055 - 21.4) - 0.5) * 38;
+    const mz = (fbm(x * 0.0055 - 37.1, z * 0.0055 + 11.8) - 0.5) * 38;
+    const r1 = fbm((x + mx) * 0.016, (z + mz) * 0.016);
+    const r2 = fbm((x - mx * 0.6) * 0.034 + 5.2, (z - mz * 0.6) * 0.034 - 8.7);
+    const ridge = 1 - Math.min(1, Math.abs(r1 * 2 - 1));
+    h += wC * Math.pow(Math.max(0, ridge * 0.78 + r2 * 0.30 - 0.28), 1.65) * 70;
     h -= wD * 1.6;
     h = h * (1 - 0.72 * wA) + wA * 0.55;
     const hub = 1 - smoothstep(16, 46, Math.hypot(x, z));
@@ -300,6 +366,28 @@ const WORLD = (function () {
     );
     h += edge * 26;
     return THREE.MathUtils.lerp(TOWN.elevation, h, smoothstep(4, 17, townDistance(x, z)));
+  }
+
+  /* The terrain mesh samples heightAt on a fixed grid. Placing vegetation at
+     the continuous heightAt makes blades float above (or sink below) the
+     triangles the player actually sees, especially on the new spurs. This
+     reproduces PlaneGeometry's diagonal and interpolates the rendered surface
+     exactly, so a tuft's root sits in the same triangle under the player. */
+  function terrainSurfaceY(x, z) {
+    const step = TERRAIN_SIZE / TERRAIN_SEG;
+    const half = TERRAIN_SIZE * 0.5;
+    const fx = Math.max(0, Math.min(TERRAIN_SEG - 1e-6, (x + half) / step));
+    const fz = Math.max(0, Math.min(TERRAIN_SEG - 1e-6, (z + half) / step));
+    const ix = Math.floor(fx), iz = Math.floor(fz);
+    const u = fx - ix, v = fz - iz;
+    const x0 = -half + ix * step, z0 = -half + iz * step;
+    const ha = heightAt(x0, z0);
+    const hb = heightAt(x0, z0 + step);
+    const hc = heightAt(x0 + step, z0 + step);
+    const hd = heightAt(x0 + step, z0);
+    return u + v <= 1
+      ? ha * (1 - u - v) + hb * v + hd * u
+      : hc * (u + v - 1) + hb * (1 - u) + hd * (1 - v);
   }
 
   function zoneKeyAt(x, z) {
@@ -731,7 +819,7 @@ const WORLD = (function () {
   }
 
   function buildTerrain() {
-    const SEG = 150, SIZE = 420;
+    const SEG = TERRAIN_SEG, SIZE = TERRAIN_SIZE;
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -1147,7 +1235,7 @@ const WORLD = (function () {
       const groundContacts = [];
       for (let i = 0; i < vertices.count; i += 3) {
         rockVertex.fromBufferAttribute(vertices, i).multiply(s).applyQuaternion(q);
-        if (rockVertex.y < 0) groundContacts.push(heightAt(x + rockVertex.x, z + rockVertex.z) - rockVertex.y);
+        if (rockVertex.y < 0) groundContacts.push(terrainSurfaceY(x + rockVertex.x, z + rockVertex.z) - rockVertex.y);
       }
       groundContacts.sort((a, b) => a - b);
       const contact = groundContacts[Math.floor(groundContacts.length * 0.94)];
@@ -1253,36 +1341,76 @@ const WORLD = (function () {
 
     /* grass tufts — tapered blades with baked vertex colours. The old
        three-sided cones could not carry colour per blade and read as pale
-       cream spikes in daylight, which made the forest floor look painted. */
+       cream spikes in daylight, which made the forest floor look painted.
+       The same instanced tuft now also clothes the mountain slopes: roots are
+       seated on the rendered triangle surface and tilted to its normal, while
+       every instance carries its own phase / speed / amplitude / bearing so
+       the field never sways as one synchronised sheet. */
     const windTime = { value: 0 };
-    const grassN = 1800;
+    const grassN = 2400;
     const gGeo = makeTuftGeometry({ blades: 6, height: 0.92, spread: 0.34, width: 0.072 });
-    const gMat = animeToonMaterial({
+    const windA = new Float32Array(grassN * 4);
+    const windB = new Float32Array(grassN * 4);
+    const gMat = makeWindGrassMaterial({
       color: 0xffffff, vertexColors: true, side: THREE.DoubleSide,
-      rimColor: 0xc8f0b8, rimStrength: 0.14, wind: true
+      rimColor: 0xc8f0b8, rimStrength: 0.14
     });
     gMat.userData.windTime = windTime;
     const grass = new THREE.InstancedMesh(gGeo, gMat, grassN);
+    const grassUp = new THREE.Vector3(0, 1, 0);
+    const grassNormal = new THREE.Vector3();
+    const grassYaw = new THREE.Quaternion();
+    const NORMAL_EPS = 1.25;
     let gi = 0, gg = 0;
-    while (gi < grassN && gg++ < 20000) {
+    while (gi < grassN && gg++ < 32000) {
       const x = (rand() * 2 - 1) * 186, z = (rand() * 2 - 1) * 186;
+      const zk = zoneKeyAt(x, z);
       const wB = zoneWeight(x, z, 'B');
-      if (wB < 0.45 || !inZone(x, z, 'B')) continue;
+      const wC = zoneWeight(x, z, 'C');
+      const forest = zk === 'B' && wB > 0.45;
+      if (!forest && !(zk === 'C' && wC > 0.42)) continue;
       if (townDistance(x, z) < 1 || nearNode(x, z, 4)) continue;
-      const y = heightAt(x, z);
-      if (y < -0.9) continue;
-      const sc = 0.7 + rand() * 1.0;
-      p.set(x, y - 0.04, z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * Math.PI * 2);
+      const y = terrainSurfaceY(x, z);
+      if (y < -0.9 || y > (forest ? 14 : 40)) continue;
+      /* Tilt with the rendered mesh, not the analytic field, so a blade's root
+         sits in the same triangle the player walks on. */
+      const hL = terrainSurfaceY(x - NORMAL_EPS, z);
+      const hR = terrainSurfaceY(x + NORMAL_EPS, z);
+      const hD = terrainSurfaceY(x, z - NORMAL_EPS);
+      const hU = terrainSurfaceY(x, z + NORMAL_EPS);
+      grassNormal.set(hL - hR, 2 * NORMAL_EPS, hD - hU).normalize();
+      const slope = grassNormal.y;
+      if (!forest && slope < 0.68) continue;
+      /* Thin the cover as the hill steepens and break it into irregular
+         patches instead of painting every reachable cell with a tuft. */
+      const patch = 0.55 + 0.45 * fbm(x * 0.055 + 6.3, z * 0.055 - 4.1);
+      const hillCover = forest ? 1 : smoothstep(0.68, 0.96, slope) * patch;
+      if (hillCover < 0.18 || rand() > hillCover) continue;
+      const sc = (forest ? 0.7 : 0.5) + rand() * (forest ? 1.0 : 0.8);
+      p.set(x, y - 0.045, z);
+      grassYaw.setFromAxisAngle(grassUp, rand() * Math.PI * 2);
+      q.setFromUnitVectors(grassUp, grassNormal).multiply(grassYaw);
       s.set(sc * (0.85 + rand() * 0.4), sc * (0.8 + rand() * 0.55), sc * (0.85 + rand() * 0.4));
       m.compose(p, q, s);
       grass.setMatrixAt(gi, m);
       const g2 = rand();
-      c.setRGB(0.86 + g2 * 0.18, 0.9 + g2 * 0.16, 0.8 + g2 * 0.14);
+      if (forest) c.setRGB(0.86 + g2 * 0.18, 0.9 + g2 * 0.16, 0.8 + g2 * 0.14);
+      else c.setRGB(0.72 + g2 * 0.16, 0.82 + g2 * 0.14, 0.66 + g2 * 0.12);
       grass.setColorAt(gi, c);
+      const ai = gi * 4;
+      windA[ai] = rand() * Math.PI * 2;                 // phase
+      windA[ai + 1] = 0.75 + rand() * 1.25;             // speed
+      windA[ai + 2] = (forest ? 0.055 : 0.045) + rand() * (forest ? 0.11 : 0.09); // amplitude
+      windA[ai + 3] = rand() * Math.PI * 2;             // bearing
+      windB[ai] = 0.7 + rand() * 0.7;                   // gust strength
+      windB[ai + 1] = rand() * Math.PI * 2;             // secondary phase
+      windB[ai + 2] = 0.6 + rand() * 0.8;               // reserved height-weight bias
+      windB[ai + 3] = rand();                           // reserved variation
       gi++;
     }
     grass.count = gi;
+    gGeo.setAttribute('aWindParams', new THREE.InstancedBufferAttribute(windA, 4));
+    gGeo.setAttribute('aWindDetail', new THREE.InstancedBufferAttribute(windB, 4));
     grass.frustumCulled = false;
     grass.receiveShadow = true;
     scene.add(grass);

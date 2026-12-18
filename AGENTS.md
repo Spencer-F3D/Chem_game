@@ -18,7 +18,7 @@
 8. **沒有雲端/帳號。** 雲端層已於 2026-12-12 移除；`docs/Cloud-Auth.md` 只是歷史。不要把進度寫到伺服器、不要引入登入流程。
 9. **不要清理使用者的暫存檔，除非明確要求。** 2026-12-18 已依明確指示清除整个 `dev/`；仍有價值的結論已寫入 `docs/Cleanup-Notes-2026-12-18.md`。日後若再有工作痕跡，同樣要先得到明確指示並先摘錄結論。
 10. **不要信任過期文件。** `README-Codex.md` 的 verify 120/120、`build.py` 的 `CLOUD` placeholder、`bq_tut_v1`、重建報告的 66 化合物/9 verify/22-27-17 分布、Debug 報告的「9 個不可達」都已過期。以原始碼與本次 verify 輸出為準（詳見 §7）。
-11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v1.0.5**）。
+11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v1.1.0**）。
 
 ---
 
@@ -40,7 +40,7 @@
 | 需求 | 檔案 | 備註 |
 |---|---|---|
 | 題目、化合物、選項、陷阱、術語、節點、武器/角色/造型/王 | `_src/data.js` | 目前 67 COMPOUNDS（23 離子/27 共價/17 金屬）、15 DOTCROSS、14 GLOSSARY、89 NODES、7 WAYPOINTS、6 BOSSES |
-| 世界地形、區域、NPC 模型、玩家模型、相機、戰鬥引擎、小地圖 | `_src/world.js` | `window.WORLD` API；7,231 行，改前先找anchor（見 §4） |
+| 世界地形、區域、NPC 模型、玩家模型、相機、戰鬥引擎、小地圖 | `_src/world.js` | `window.WORLD` API；約 7,359 行，改前先找anchor（見 §4） |
 | 遊戲狀態、商店、抽卡、每日題、對話/點叉/複習、存檔、HUD、音效 | `_src/game.js` | 10,799 行；`window.__bq` QA hooks |
 | 故事文本 | `_src/story.js` | 10 章 |
 | 樣式 / 排版 / 手機斷點 | `_src/styles.css` | 280 KB，**append-only 修補**，有大量重複 selector，不要隨意重排 |
