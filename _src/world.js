@@ -1345,10 +1345,12 @@ const WORLD = (function () {
        The same instanced tuft now also clothes the mountain slopes: roots are
        seated on the rendered triangle surface and tilted to its normal, while
        every instance carries its own phase / speed / amplitude / bearing so
-       the field never sways as one synchronised sheet. */
+       the field never sways as one synchronised sheet. Grassy ground now uses
+       short, fine, densely packed blades (one instanced draw call) instead of
+       the old tall sparse spikes. */
     const windTime = { value: 0 };
-    const grassN = 2400;
-    const gGeo = makeTuftGeometry({ blades: 6, height: 0.92, spread: 0.34, width: 0.072 });
+    const grassN = 12000;
+    const gGeo = makeTuftGeometry({ blades: 4, height: 0.48, spread: 0.16, width: 0.038 });
     const windA = new Float32Array(grassN * 4);
     const windB = new Float32Array(grassN * 4);
     const gMat = makeWindGrassMaterial({
@@ -1362,7 +1364,7 @@ const WORLD = (function () {
     const grassYaw = new THREE.Quaternion();
     const NORMAL_EPS = 1.25;
     let gi = 0, gg = 0;
-    while (gi < grassN && gg++ < 32000) {
+    while (gi < grassN && gg++ < 160000) {
       const x = (rand() * 2 - 1) * 186, z = (rand() * 2 - 1) * 186;
       const zk = zoneKeyAt(x, z);
       const wB = zoneWeight(x, z, 'B');
@@ -1380,13 +1382,13 @@ const WORLD = (function () {
       const hU = terrainSurfaceY(x, z + NORMAL_EPS);
       grassNormal.set(hL - hR, 2 * NORMAL_EPS, hD - hU).normalize();
       const slope = grassNormal.y;
-      if (!forest && slope < 0.68) continue;
+      if (!forest && slope < 0.60) continue;
       /* Thin the cover as the hill steepens and break it into irregular
          patches instead of painting every reachable cell with a tuft. */
-      const patch = 0.55 + 0.45 * fbm(x * 0.055 + 6.3, z * 0.055 - 4.1);
-      const hillCover = forest ? 1 : smoothstep(0.68, 0.96, slope) * patch;
-      if (hillCover < 0.18 || rand() > hillCover) continue;
-      const sc = (forest ? 0.7 : 0.5) + rand() * (forest ? 1.0 : 0.8);
+      const patch = 0.68 + 0.32 * fbm(x * 0.055 + 6.3, z * 0.055 - 4.1);
+      const hillCover = forest ? 1 : smoothstep(0.60, 0.94, slope) * patch;
+      if (hillCover < 0.14 || rand() > hillCover) continue;
+      const sc = (forest ? 0.62 : 0.48) + rand() * (forest ? 0.55 : 0.42);
       p.set(x, y - 0.045, z);
       grassYaw.setFromAxisAngle(grassUp, rand() * Math.PI * 2);
       q.setFromUnitVectors(grassUp, grassNormal).multiply(grassYaw);
@@ -1400,7 +1402,7 @@ const WORLD = (function () {
       const ai = gi * 4;
       windA[ai] = rand() * Math.PI * 2;                 // phase
       windA[ai + 1] = 0.75 + rand() * 1.25;             // speed
-      windA[ai + 2] = (forest ? 0.055 : 0.045) + rand() * (forest ? 0.11 : 0.09); // amplitude
+      windA[ai + 2] = (forest ? 0.035 : 0.028) + rand() * (forest ? 0.07 : 0.055); // amplitude
       windA[ai + 3] = rand() * Math.PI * 2;             // bearing
       windB[ai] = 0.7 + rand() * 0.7;                   // gust strength
       windB[ai + 1] = rand() * Math.PI * 2;             // secondary phase
