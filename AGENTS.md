@@ -18,7 +18,7 @@
 8. **沒有雲端/帳號。** 雲端層已於 2026-12-12 移除；`docs/Cloud-Auth.md` 只是歷史。不要把進度寫到伺服器、不要引入登入流程。
 9. **不要清理使用者的暫存檔，除非明確要求。** 2026-12-18 已依明確指示清除整个 `dev/`；仍有價值的結論已寫入 `docs/Cleanup-Notes-2026-12-18.md`。日後若再有工作痕跡，同樣要先得到明確指示並先摘錄結論。
 10. **不要信任過期文件。** `README-Codex.md` 的 verify 120/120、`build.py` 的 `CLOUD` placeholder、`bq_tut_v1`、重建報告的 66 化合物/9 verify/22-27-17 分布、Debug 報告的「9 個不可達」都已過期。以原始碼與本次 verify 輸出為準（詳見 §7）。
-11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v0.1.0**；依使用者明確指示由 v1.1.0 降一個大版本，屬測試階段版本）。
+11. **版本號每次改動都遞增。** `package.json` 的 `version` 是唯一來源，格式 `V主.次.修`：主版 Major＝玩法或資料格式不相容的改版，次版 Minor＝新增功能，修訂 Patch＝修錯或規則微調。改完必須同步 HTML `<head>` 的 `ver:`、開始畫面 `#appVersion`、`<meta name="application-version">`、`dist/version.json` 的 `appVersion`、README/AGENTS 的版本行，再 build+verify+commit+push。目前版本見 `package.json`（本輪為 **v0.2.0**；測試階段版本，新增草地地毯與森林高草）。
 
 ---
 

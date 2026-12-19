@@ -899,6 +899,69 @@ const WORLD = (function () {
     scene.add(water);
   }
 
+  /* Fine top-down grass strokes. The flat vertex-coloured ground used to read as
+     a bare green lawn between tufts; this transparent overlay paints a dense
+     carpet of short blades only over the grassy plains and forest, so the
+     surface reads as grass from the third-person camera without adding tens of
+     thousands of extra 3D blades. */
+  function makeGrassCarpetTexture() {
+    const size = 256;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = 'rgba(64,118,42,1)';
+    ctx.fillRect(0, 0, size, size);
+    const tones = ['rgba(34,78,28,.95)', 'rgba(50,104,34,.95)', 'rgba(86,150,50,.92)', 'rgba(112,176,68,.88)'];
+    for (let i = 0; i < 1900; i++) {
+      const x = Math.random() * size, y = Math.random() * size;
+      const h = 5 + Math.random() * 12, w = 0.8 + Math.random() * 1.9;
+      ctx.fillStyle = tones[(Math.random() * tones.length) | 0];
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + (Math.random() - 0.5) * 4, y - h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(96, 96);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function buildGrassCarpet() {
+    if (!terrain) return;
+    const geo = terrain.geometry.clone();
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), h = pos.getY(i);
+      const wa = zoneWeight(x, z, 'A'), wb = zoneWeight(x, z, 'B');
+      const forest = wb > wa;
+      let w = Math.max(wa, wb);
+      w *= smoothstep(4, 26, townDistance(x, z));
+      if (h < -0.4) w = 0;
+      w = Math.min(1, w * 1.22);
+      colors[i * 4] = forest ? 0.74 : 0.88;
+      colors[i * 4 + 1] = forest ? 0.96 : 0.99;
+      colors[i * 4 + 2] = forest ? 0.68 : 0.84;
+      colors[i * 4 + 3] = w;
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+    geo.translate(0, 0.035, 0);
+    const mat = animeToonMaterial({
+      color: 0xffffff, vertexColors: true, map: makeGrassCarpetTexture(),
+      alphaTest: 0.32, side: THREE.DoubleSide,
+      rimColor: 0xbfe6a0, rimStrength: 0.04
+    });
+    const carpet = new THREE.Mesh(geo, mat);
+    carpet.receiveShadow = true;
+    carpet.frustumCulled = false;
+    carpet.name = 'GrassCarpet';
+    scene.add(carpet);
+  }
+
   function buildTown() {
     const town = new THREE.Group();
     town.name = 'Windvale';
@@ -1349,7 +1412,7 @@ const WORLD = (function () {
        short, fine, densely packed blades (one instanced draw call) instead of
        the old tall sparse spikes. */
     const windTime = { value: 0 };
-    const grassN = 12000;
+    const grassN = 20000;
     const gGeo = makeTuftGeometry({ blades: 4, height: 0.48, spread: 0.16, width: 0.038 });
     const windA = new Float32Array(grassN * 4);
     const windB = new Float32Array(grassN * 4);
@@ -1364,16 +1427,19 @@ const WORLD = (function () {
     const grassYaw = new THREE.Quaternion();
     const NORMAL_EPS = 1.25;
     let gi = 0, gg = 0;
-    while (gi < grassN && gg++ < 160000) {
+    while (gi < grassN && gg++ < 260000) {
       const x = (rand() * 2 - 1) * 186, z = (rand() * 2 - 1) * 186;
       const zk = zoneKeyAt(x, z);
+      const wA = zoneWeight(x, z, 'A');
       const wB = zoneWeight(x, z, 'B');
       const wC = zoneWeight(x, z, 'C');
       const forest = zk === 'B' && wB > 0.45;
-      if (!forest && !(zk === 'C' && wC > 0.42)) continue;
+      const plains = zk === 'A' && wA > 0.45;
+      const mountain = zk === 'C' && wC > 0.42;
+      if (!forest && !plains && !mountain) continue;
       if (townDistance(x, z) < 1 || nearNode(x, z, 4)) continue;
       const y = terrainSurfaceY(x, z);
-      if (y < -0.9 || y > (forest ? 14 : 40)) continue;
+      if (y < -0.9 || y > (forest ? 14 : plains ? 8 : 40)) continue;
       /* Tilt with the rendered mesh, not the analytic field, so a blade's root
          sits in the same triangle the player walks on. */
       const hL = terrainSurfaceY(x - NORMAL_EPS, z);
@@ -1382,13 +1448,18 @@ const WORLD = (function () {
       const hU = terrainSurfaceY(x, z + NORMAL_EPS);
       grassNormal.set(hL - hR, 2 * NORMAL_EPS, hD - hU).normalize();
       const slope = grassNormal.y;
-      if (!forest && slope < 0.60) continue;
+      if (mountain && slope < 0.60) continue;
       /* Thin the cover as the hill steepens and break it into irregular
          patches instead of painting every reachable cell with a tuft. */
       const patch = 0.68 + 0.32 * fbm(x * 0.055 + 6.3, z * 0.055 - 4.1);
-      const hillCover = forest ? 1 : smoothstep(0.60, 0.94, slope) * patch;
+      const hillCover = (forest || plains) ? 1 : smoothstep(0.60, 0.94, slope) * patch;
       if (hillCover < 0.14 || rand() > hillCover) continue;
-      const sc = (forest ? 0.62 : 0.48) + rand() * (forest ? 0.55 : 0.42);
+      /* Forest blades stand 2-3x the short plains grass, each tuft rolling its
+         own multiplier so the canopy height never looks uniform. */
+      const shortScale = 0.34 + rand() * 0.16;
+      const sc = forest ? shortScale * (2.0 + rand())
+        : plains ? shortScale
+          : 0.48 + rand() * 0.42;
       p.set(x, y - 0.045, z);
       grassYaw.setFromAxisAngle(grassUp, rand() * Math.PI * 2);
       q.setFromUnitVectors(grassUp, grassNormal).multiply(grassYaw);
@@ -1397,12 +1468,14 @@ const WORLD = (function () {
       grass.setMatrixAt(gi, m);
       const g2 = rand();
       if (forest) c.setRGB(0.86 + g2 * 0.18, 0.9 + g2 * 0.16, 0.8 + g2 * 0.14);
+      else if (plains) c.setRGB(0.78 + g2 * 0.16, 0.88 + g2 * 0.14, 0.70 + g2 * 0.12);
       else c.setRGB(0.72 + g2 * 0.16, 0.82 + g2 * 0.14, 0.66 + g2 * 0.12);
       grass.setColorAt(gi, c);
       const ai = gi * 4;
       windA[ai] = rand() * Math.PI * 2;                 // phase
       windA[ai + 1] = 0.75 + rand() * 1.25;             // speed
-      windA[ai + 2] = (forest ? 0.035 : 0.028) + rand() * (forest ? 0.07 : 0.055); // amplitude
+      windA[ai + 2] = (forest ? 0.035 : plains ? 0.020 : 0.028)
+        + rand() * (forest ? 0.07 : plains ? 0.04 : 0.055); // amplitude
       windA[ai + 3] = rand() * Math.PI * 2;             // bearing
       windB[ai] = 0.7 + rand() * 0.7;                   // gust strength
       windB[ai + 1] = rand() * Math.PI * 2;             // secondary phase
@@ -3492,6 +3565,7 @@ const WORLD = (function () {
 
     buildSky();
     buildTerrain();
+    buildGrassCarpet();
     buildTown();
     scatter();
     buildLandmarks();
