@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+
+export class WorldScene {
+  constructor(canvas, assets) {
+    this.canvas = canvas;
+    this.assets = assets;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0b1220);
+    this.scene.fog = new THREE.FogExp2(0x0b1220, 0.011);
+
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    this._setupLights();
+    this._setupFloor();
+
+    this.staticGroup = new THREE.Group();
+    this.dynamicGroup = new THREE.Group();
+    this.fxGroup = new THREE.Group();
+    this.scene.add(this.staticGroup, this.dynamicGroup, this.fxGroup);
+
+    this.sparks = [];
+    this.barriers = new Map();
+
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  _setupLights() {
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+    this.scene.add(hemi);
+
+    const dir = new THREE.DirectionalLight(0xffffff, 1.15);
+    dir.position.set(22, 36, 18);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.near = 2;
+    dir.shadow.camera.far = 140;
+    dir.shadow.camera.left = -45;
+    dir.shadow.camera.right = 45;
+    dir.shadow.camera.top = 60;
+    dir.shadow.camera.bottom = -80;
+    dir.shadow.bias = -0.0005;
+    this.scene.add(dir);
+
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.35);
+    rim.position.set(-20, 14, -40);
+    this.scene.add(rim);
+  }
+
+  _setupFloor() {
+    // Matte dark floor plane
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(160, 220),
+      new THREE.MeshStandardMaterial({ color: 0x111a2c, roughness: 0.92, metalness: 0.05 }),
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(0, 0, -52);
+    plane.receiveShadow = true;
+    this.scene.add(plane);
+
+    // Crisp 2m grid
+    const grid = new THREE.GridHelper(160, 80, 0x334155, 0x1e293b);
+    grid.position.set(0, 0.015, -52);
+    this.scene.add(grid);
+  }
+
+  buildWhiteboxGeometry(blocks, barrierDefs) {
+    this.staticGroup.clear();
+    this.barriers.clear();
+
+    const blockMat = new THREE.MeshStandardMaterial({
+      color: 0x243247,
+      roughness: 0.72,
+      metalness: 0.12,
+    });
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.5 });
+
+    for (const b of blocks) {
+      const w = b.maxX - b.minX;
+      const h = b.maxY - b.minY;
+      const d = b.maxZ - b.minZ;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), b.color ? new THREE.MeshStandardMaterial({
+        color: b.color, roughness: 0.65, metalness: 0.15,
+      }) : blockMat);
+      mesh.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 0.01, h + 0.01, d + 0.01)), edgeMat);
+      mesh.add(lines);
+      this.staticGroup.add(mesh);
+    }
+
+    // Translucent energy barriers between stages
+    for (const bar of barrierDefs) {
+      const w = bar.maxX - bar.minX;
+      const h = bar.maxY - bar.minY;
+      const d = bar.maxZ - bar.minZ;
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set((bar.minX + bar.maxX) / 2, (bar.minY + bar.maxY) / 2, (bar.minZ + bar.maxZ) / 2);
+      this.staticGroup.add(mesh);
+      this.barriers.set(bar.id, { mesh, collider: bar });
+    }
+  }
+
+  setBarrierActive(id, active) {
+    const entry = this.barriers.get(id);
+    if (!entry) return;
+    entry.collider.active = active;
+    entry.mesh.visible = active;
+  }
+
+  spawnBurst(x, y, z, color = 0x38bdf8, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.16, 0.16),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }),
+      );
+      mesh.position.set(x, y, z);
+      this.fxGroup.add(mesh);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 2.5 + Math.random() * 5.0;
+      this.sparks.push({
+        mesh,
+        vx: Math.cos(ang) * spd,
+        vy: 2.5 + Math.random() * 4.5,
+        vz: Math.sin(ang) * spd,
+        life: 0.42,
+        maxLife: 0.42,
+      });
+    }
+  }
+
+  updateFX(dt) {
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        this.fxGroup.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+        this.sparks.splice(i, 1);
+        continue;
+      }
+      s.vy -= 18 * dt;
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.position.y = Math.max(0.08, s.mesh.position.y + s.vy * dt);
+      s.mesh.position.z += s.vz * dt;
+      const frac = s.life / s.maxLife;
+      s.mesh.scale.setScalar(frac);
+      s.mesh.material.opacity = frac;
+    }
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+  }
+
+  render() {
+    this.renderer.render(this.scene, this.camera);
+  }
+}

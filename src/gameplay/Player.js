@@ -1,0 +1,258 @@
+import { COMBAT, PHYSICS } from '../config/constants.js';
+import { clampToArena, resolveActorVsBoxes } from '../engine/Physics.js';
+
+export class Player {
+  constructor(visual) {
+    this.visual = visual;
+    this.mesh = visual.root;
+    this.reset({ x: 0, y: 0, z: 6 });
+  }
+
+  reset(spawn = { x: 0, y: 0, z: 6 }) {
+    this.x = spawn.x;
+    this.y = spawn.y;
+    this.z = spawn.z;
+    this.vx = 0;
+    this.vy = 0;
+    this.vz = 0;
+    this.rotY = Math.PI; // Face -Z initially (into the arena)
+    this.grounded = true;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+
+    this.hp = COMBAT.playerMaxHp;
+    this.maxHp = COMBAT.playerMaxHp;
+    this.hurtIframes = 0;
+
+    this.dashTimer = 0;
+    this.dashCooldown = 0;
+    this.dashDirX = 0;
+    this.dashDirZ = -1;
+
+    this.comboIndex = 0;
+    this.comboResetTimer = 0;
+    this.attackTimer = 0;
+    this.attackDidHit = false;
+    this.attackQueued = false;
+
+    this.scaleY = 1;
+    this.scaleXZ = 1;
+    this.syncMesh();
+  }
+
+  isInvulnerable() {
+    return this.hurtIframes > 0 || this.dashTimer > -0.07; // dash i-frames slightly exceed dash
+  }
+
+  takeDamage(amount, knockX = 0, knockZ = 0) {
+    if (this.isInvulnerable() || this.hp <= 0) return false;
+    this.hp = Math.max(0, this.hp - amount);
+    this.hurtIframes = COMBAT.playerHurtIframes;
+    this.vx += knockX * 6;
+    this.vz += knockZ * 6;
+    this.scaleY = 0.78;
+    this.scaleXZ = 1.18;
+    return true;
+  }
+
+  update(dt, input, cameraYaw, colliders, audio) {
+    if (this.hurtIframes > 0) this.hurtIframes = Math.max(0, this.hurtIframes - dt);
+    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.comboResetTimer > 0) {
+      this.comboResetTimer -= dt;
+      if (this.comboResetTimer <= 0) this.comboIndex = 0;
+    }
+
+    // Jump buffer & coyote time
+    if (input.consumePress('Space')) {
+      this.jumpBufferTimer = PHYSICS.jumpBuffer;
+    } else if (this.jumpBufferTimer > 0) {
+      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    }
+
+    if (this.grounded) {
+      this.coyoteTimer = PHYSICS.coyoteTime;
+    } else if (this.coyoteTimer > 0) {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    }
+
+    // Camera-relative movement input
+    let inX = 0;
+    let inZ = 0;
+    if (input.isDown('KeyW') || input.isDown('ArrowUp')) inZ -= 1;
+    if (input.isDown('KeyS') || input.isDown('ArrowDown')) inZ += 1;
+    if (input.isDown('KeyA') || input.isDown('ArrowLeft')) inX -= 1;
+    if (input.isDown('KeyD') || input.isDown('ArrowRight')) inX += 1;
+
+    let moveX = 0;
+    let moveZ = 0;
+    const len = Math.hypot(inX, inZ);
+    if (len > 0) {
+      const nx = inX / len;
+      const nz = inZ / len;
+      const cos = Math.cos(cameraYaw);
+      const sin = Math.sin(cameraYaw);
+      moveX = nx * cos + nz * sin;
+      moveZ = -nx * sin + nz * cos;
+    }
+
+    // Dash trigger
+    if ((input.consumePress('ShiftLeft') || input.consumePress('ShiftRight')) && this.dashCooldown <= 0 && this.dashTimer <= 0) {
+      this.dashTimer = PHYSICS.dashDuration;
+      this.dashCooldown = PHYSICS.dashCooldown;
+      if (len > 0) {
+        this.dashDirX = moveX;
+        this.dashDirZ = moveZ;
+      } else {
+        this.dashDirX = Math.sin(this.rotY);
+        this.dashDirZ = Math.cos(this.rotY);
+      }
+      this.rotY = Math.atan2(this.dashDirX, this.dashDirZ);
+      this.scaleY = 0.85;
+      this.scaleXZ = 1.12;
+      audio?.dash();
+    }
+
+    // Horizontal velocity
+    if (this.dashTimer > 0) {
+      this.dashTimer -= dt;
+      this.vx = this.dashDirX * PHYSICS.dashSpeed;
+      this.vz = this.dashDirZ * PHYSICS.dashSpeed;
+    } else {
+      const targetVx = moveX * PHYSICS.moveSpeed;
+      const targetVz = moveZ * PHYSICS.moveSpeed;
+      const accel = this.grounded
+        ? (len > 0 ? PHYSICS.groundAccel : PHYSICS.groundDecel)
+        : PHYSICS.airAccel;
+      const step = accel * dt;
+      const dvx = targetVx - this.vx;
+      const dvz = targetVz - this.vz;
+      const dLen = Math.hypot(dvx, dvz);
+      if (dLen <= step) {
+        this.vx = targetVx;
+        this.vz = targetVz;
+      } else {
+        this.vx += (dvx / dLen) * step;
+        this.vz += (dvz / dLen) * step;
+      }
+
+      if (len > 0 && this.attackTimer <= 0) {
+        const desiredRot = Math.atan2(moveX, moveZ);
+        let diff = desiredRot - this.rotY;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.rotY += diff * Math.min(1, dt * 16);
+      }
+    }
+
+    // Jump execution
+    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+      this.vy = PHYSICS.jumpSpeed;
+      this.grounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      this.scaleY = 1.24;
+      this.scaleXZ = 0.86;
+      audio?.jump();
+    }
+
+    // Variable jump height cut when Space released early
+    if (!input.isDown('Space') && this.vy > 4.5) {
+      this.vy *= Math.pow(0.45, dt * 10);
+    }
+
+    // Gravity
+    const gravMul = this.vy < 0 ? PHYSICS.fallGravityMul : 1.0;
+    this.vy += PHYSICS.gravity * gravMul * dt;
+
+    // Integrate & collide
+    const wasGrounded = this.grounded;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.z += this.vz * dt;
+
+    const col = resolveActorVsBoxes(this, colliders, PHYSICS.playerRadius, PHYSICS.playerHeight, PHYSICS.stepHeight);
+    this.grounded = col.grounded;
+    clampToArena(this, PHYSICS.arenaBounds, PHYSICS.playerRadius);
+
+    if (!wasGrounded && this.grounded) {
+      this.scaleY = 0.8;
+      this.scaleXZ = 1.15;
+      audio?.land();
+    }
+
+    // Melee 3-hit combo attack
+    if (input.consumeAttack()) {
+      if (this.attackTimer <= 0) {
+        this._startAttack(audio);
+      } else {
+        this.attackQueued = true;
+      }
+    }
+
+    let attackHitWindow = null;
+    if (this.attackTimer > 0) {
+      const total = COMBAT.attackWindup + COMBAT.attackActive + COMBAT.attackRecovery;
+      const elapsed = total - this.attackTimer;
+      if (!this.attackDidHit && elapsed >= COMBAT.attackWindup && elapsed <= COMBAT.attackWindup + COMBAT.attackActive) {
+        this.attackDidHit = true;
+        attackHitWindow = {
+          damage: COMBAT.comboDamages[this.comboIndex],
+          comboStep: this.comboIndex,
+          heavy: this.comboIndex === 2,
+        };
+      }
+      // Slash visual fade
+      const slashProg = Math.max(0, 1 - elapsed / (COMBAT.attackWindup + COMBAT.attackActive + 0.08));
+      this.visual.slashMat.opacity = slashProg * 0.85;
+      this.visual.slashMesh.rotation.z = -Math.PI / 2 + (this.comboIndex % 2 === 0 ? 0.35 : -0.35) * (1 - slashProg);
+
+      this.attackTimer -= dt;
+      if (this.attackTimer <= 0) {
+        this.visual.slashMat.opacity = 0;
+        this.comboIndex = (this.comboIndex + 1) % 3;
+        this.comboResetTimer = COMBAT.comboWindow;
+        if (this.attackQueued) {
+          this.attackQueued = false;
+          this._startAttack(audio);
+        }
+      }
+    }
+
+    // Squash & stretch recovery
+    this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 14);
+    this.scaleXZ += (1 - this.scaleXZ) * Math.min(1, dt * 14);
+
+    // Visual flash on i-frames / dash
+    if (this.dashTimer > 0) {
+      this.visual.cubeMat.emissive.setHex(0x0284c7);
+      this.visual.cubeMat.emissiveIntensity = 0.8;
+    } else if (this.hurtIframes > 0 && Math.floor(this.hurtIframes * 20) % 2 === 0) {
+      this.visual.cubeMat.emissive.setHex(0xf43f5e);
+      this.visual.cubeMat.emissiveIntensity = 0.7;
+    } else {
+      this.visual.cubeMat.emissive.setHex(0x000000);
+      this.visual.cubeMat.emissiveIntensity = 0;
+    }
+
+    this.syncMesh();
+    return attackHitWindow;
+  }
+
+  _startAttack(audio) {
+    this.attackTimer = COMBAT.attackWindup + COMBAT.attackActive + COMBAT.attackRecovery;
+    this.attackDidHit = false;
+    // Small forward lunge
+    this.vx += Math.sin(this.rotY) * 4.5;
+    this.vz += Math.cos(this.rotY) * 4.5;
+    this.scaleY = 0.9;
+    this.scaleXZ = 1.1;
+    audio?.slash(this.comboIndex);
+  }
+
+  syncMesh() {
+    this.mesh.position.set(this.x, this.y, this.z);
+    this.mesh.rotation.y = this.rotY;
+    this.visual.bodyGroup.scale.set(this.scaleXZ, this.scaleY, this.scaleXZ);
+  }
+}

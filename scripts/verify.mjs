@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { APP_VERSION } from '../src/config/constants.js';
+import { UI_STRINGS } from '../src/config/i18n.js';
+import { COMPOUNDS, DOTCROSS, GIANT_IDS, GLOSSARY } from '../src/data/chemistry.js';
+import { clampToArena, raycastCameraDistance, resolveActorVsBoxes, resolveCircleVsCircle } from '../src/engine/Physics.js';
+import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
+import { QuizSession, buildQuizSteps } from '../src/gameplay/QuizEngine.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`PASS  ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`FAIL  ${name}\n      ${err.message}`);
+  }
+}
+
+// 1. Build output checks
+test('build output: site/index.html, .nojekyll, version.json, assets exist', () => {
+  const siteDir = path.join(ROOT, 'site');
+  assert.ok(existsSync(path.join(siteDir, 'index.html')), 'site/index.html missing');
+  assert.ok(existsSync(path.join(siteDir, '.nojekyll')), 'site/.nojekyll missing');
+  assert.ok(existsSync(path.join(siteDir, 'version.json')), 'site/version.json missing');
+  const assets = readdirSync(path.join(siteDir, 'assets'));
+  assert.ok(assets.some((f) => f.endsWith('.js')), 'bundled JS missing in site/assets');
+  assert.ok(assets.some((f) => f.endsWith('.css')), 'bundled CSS missing in site/assets');
+});
+
+// 2. Chemistry dataset integrity
+test('chemistry dataset: 67 compounds (23/27/17), 15 dot-cross, 14 glossary, >=15 traps', () => {
+  assert.equal(COMPOUNDS.length, 67);
+  assert.equal(COMPOUNDS.filter((c) => c.bond === 1).length, 23);
+  assert.equal(COMPOUNDS.filter((c) => c.bond === 2).length, 27);
+  assert.equal(COMPOUNDS.filter((c) => c.bond === 3).length, 17);
+  assert.equal(DOTCROSS.length, 15);
+  assert.equal(GLOSSARY.length, 14);
+  assert.ok(COMPOUNDS.filter((c) => c.trap).length >= 15);
+});
+
+// 3. Pure-English Chemistry Enforcement
+test('pure-English chemistry: zero CJK in all 67 quiz chains & 15 dot-cross diagrams', () => {
+  for (const c of COMPOUNDS) {
+    const steps = buildQuizSteps(c);
+    assert.ok(steps.length >= 4, `${c.id} has fewer than 4 steps`);
+    for (const s of steps) {
+      assert.ok(!CJK_RE.test(s.prompt), `CJK in prompt for ${c.id}`);
+      assert.ok(!CJK_RE.test(s.explain), `CJK in explain for ${c.id}`);
+      for (const o of s.options) {
+        assert.ok(!CJK_RE.test(o.label), `CJK in option for ${c.id}`);
+        if (o.trapName) assert.ok(!CJK_RE.test(o.trapName), `CJK in trapName for ${c.id}`);
+        if (o.trapWhy) assert.ok(!CJK_RE.test(o.trapWhy), `CJK in trapWhy for ${c.id}`);
+      }
+    }
+  }
+  for (const d of DOTCROSS) {
+    assert.ok(!CJK_RE.test(d.hint.en), `CJK in dotcross hint ${d.id}`);
+    const dc = new DotCrossSession(d.id);
+    const res = dc.check();
+    assert.ok(!CJK_RE.test(res.feedback), `CJK in dotcross feedback ${d.id}`);
+  }
+});
+
+// 4. QuizEngine logic tests
+test('QuizEngine: NH4Cl option, GIANT_IDS pairs skip, trap explanation & progression', () => {
+  const nh4cl = buildQuizSteps('nh4cl');
+  const ebeh = nh4cl.find((s) => s.id === 'ebeh');
+  assert.ok(ebeh.options.some((o) => o.label.includes('NH₄⁺')), 'NH4Cl should use ion attraction option');
+
+  for (const gid of GIANT_IDS) {
+    const steps = buildQuizSteps(gid);
+    assert.ok(!steps.some((s) => s.id === 'pairs'), `${gid} must not have pairs step`);
+  }
+
+  const sess = new QuizSession('nacl');
+  // Advance to bond step (index 2)
+  for (let i = 0; i < 2; i++) {
+    const step = sess.currentStep();
+    const okIdx = step.options.findIndex((o) => o.correct);
+    const res = sess.submitOption(okIdx);
+    assert.equal(res.correct, true);
+    sess.advance();
+  }
+  const bondStep = sess.currentStep();
+  const trapIdx = bondStep.options.findIndex((o) => o.isTrap);
+  assert.ok(trapIdx >= 0, 'NaCl must include misconception trap');
+  const trapRes = sess.submitOption(trapIdx);
+  assert.equal(trapRes.correct, false);
+  assert.equal(trapRes.isTrap, true);
+  assert.ok(trapRes.explanation.length > 20);
+});
+
+// 5. DotCrossEngine logic tests across all 15 diagrams
+test('DotCrossEngine: all 15 diagrams fail when blank and pass when solved', () => {
+  for (const d of DOTCROSS) {
+    const blank = new DotCrossSession(d.id);
+    assert.equal(blank.check().correct, false, `${d.id} should fail when blank`);
+
+    const solved = new DotCrossSession(d.id);
+    if (solved.isIonic) {
+      d.atoms.forEach((a, idx) => {
+        solved.toggleAtomBracket(idx);
+        solved.setAtomCharge(idx, a.charge);
+        solved.setAtomLonePairs(idx, a.lonePairs);
+      });
+    } else {
+      (d.bonds || []).forEach((b, idx) => solved.setBondPairs(idx, b.pairs));
+      d.atoms.forEach((a, idx) => solved.setAtomLonePairs(idx, a.lonePairs));
+    }
+    const res = solved.check();
+    assert.equal(res.correct, true, `${d.id} failed valid solution: ${res.feedback}`);
+  }
+});
+
+// 6. Physics module tests
+test('Physics: ground, platform landing, XZ box separation, exact overlap no-NaN, camera pullback', () => {
+  const boxes = [{ minX: -2, maxX: 2, minY: 0, maxY: 1.5, minZ: -2, maxZ: 2, active: true }];
+
+  // Landing on platform
+  const actor = { x: 0, y: 1.48, z: 0, vy: -2 };
+  const res = resolveActorVsBoxes(actor, boxes, 0.55, 1.65, 0.28);
+  assert.equal(res.grounded, true);
+  assert.equal(actor.y, 1.5);
+
+  // Horizontal push out of box
+  const sideActor = { x: 2.1, y: 0, z: 0, vy: 0 };
+  resolveActorVsBoxes(sideActor, boxes, 0.55, 1.65, 0.28);
+  assert.ok(sideActor.x >= 2.54, `expected pushed outside x>=2.55, got ${sideActor.x}`);
+
+  // Exact overlap circle-circle should not produce NaN
+  const a = { x: 5, z: 5 };
+  const b = { x: 5, z: 5 };
+  resolveCircleVsCircle(a, b, 0.55, 0.55, 0.5);
+  assert.ok(Number.isFinite(a.x) && Number.isFinite(b.x) && a.x !== b.x);
+
+  // Arena clamp
+  const oob = { x: 999, z: -999 };
+  clampToArena(oob, { minX: -28, maxX: 28, minZ: -118, maxZ: 14 }, 0.55);
+  assert.equal(oob.x, 28 - 0.55);
+  assert.equal(oob.z, -118 + 0.55);
+
+  // Camera pullback
+  const frac = raycastCameraDistance({ x: 0, y: 1.35, z: 5 }, { x: 0, y: 1.35, z: -5 }, boxes, 0.45);
+  assert.ok(frac < 0.5, `camera ray should pull back before box, got frac=${frac}`);
+});
+
+// 7. i18n parity check
+test('i18n: EN and ZH UI chrome keys match and are non-empty', () => {
+  const enKeys = Object.keys(UI_STRINGS.en).sort();
+  const zhKeys = Object.keys(UI_STRINGS.zh).sort();
+  assert.deepEqual(enKeys, zhKeys);
+  for (const k of enKeys) {
+    assert.ok(UI_STRINGS.en[k].length > 0, `empty EN key ${k}`);
+    assert.ok(UI_STRINGS.zh[k].length > 0, `empty ZH key ${k}`);
+  }
+});
+
+// 8. Version sync check
+test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));
+  const readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const agents = readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+
+  assert.equal(pkg.version, APP_VERSION);
+  assert.equal(verJson.appVersion, pkg.version);
+  assert.ok(readme.includes(`v${pkg.version}`), 'README.md missing version');
+  assert.ok(agents.includes(`v${pkg.version}`), 'AGENTS.md missing version');
+});
+
+console.log(`\nVerify summary: ${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

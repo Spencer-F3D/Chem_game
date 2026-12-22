@@ -1,69 +1,7 @@
-# 建置產物：由 build.py 從 _src/ 生成，不入版控
-/index.html
-/site/index.html
-/site/version.json
-/site/_headers
-/dist/
-
-# 本機執行日誌
-/logs/
-
-# 依賴與系統檔
 node_modules/
+site/
+dist/
+.npm-cache/
+*.log
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# WorkBuddy 本機檔案：含本機絕對路徑與發佈標記，不應入版控
-.workbuddy/
-.wbapp_*.genie
-
-# 視覺檢查截圖
-qa-*.png
-
-# 編輯器暫存
-*.swp
-*~
-~$*
-
-# QA / dev artefacts (never ship to git)
-.clip-*/
-screenshots/
-godot/
-*.zip
-_docs-*.docx
-qa-*.png
-_patch*.py
-_tmp*.py
-_gif.py
-_qa*.html
-_qa*.js
-_smoke*.js
-_smoke*.html
-
-# QA 截圖庫（293 張，數百 MB）與一次性補丁腳本
-/QA/
-__pycache__/
-*.pyc
-/Godot_v4.7.2-stable_win64.exe/
-_*.py
-_*.ps1
-guidelines_extract.py
-_probe_out.txt
-guidelines-extract.txt
-/*.png
-
-# site/ 只發佈 index.html；殘留的 QA 探針頁不應一起上線
-/site/_probe*.html
-
-# Debug 探針：一次性診斷腳本，不是產品碼
-_dbg-*.mjs
-_dbg-*.js
-_probe_*.mjs
-_probe_*.js
-
-# 整理後的一次性工作痕跡（已清除；保留規則防呆）
-/dev/
-
-# 本機 rollback 快照（watch 模式自動產生）
-/.last-good.html

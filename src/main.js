@@ -1,0 +1,535 @@
+import './styles/main.css';
+import * as THREE from 'three';
+import { COMBAT, SCORING } from './config/constants.js';
+import { t } from './config/i18n.js';
+import { ARENA_BLOCKS, SANDBOX_STATIONS, STAGE_BARRIERS, STAGES } from './data/stages.js';
+import { AssetManager } from './engine/AssetManager.js';
+import { SoundFX } from './engine/Audio.js';
+import { CameraRig } from './engine/CameraRig.js';
+import { InputManager } from './engine/Input.js';
+import { resolveCircleVsCircle } from './engine/Physics.js';
+import { WorldScene } from './engine/WorldScene.js';
+import { Enemy } from './gameplay/Enemy.js';
+import { GameState } from './gameplay/GameState.js';
+import { Player } from './gameplay/Player.js';
+import { DotCrossModal } from './ui/DotCrossModal.js';
+import { HudUI } from './ui/HudUI.js';
+import { OverlayUI } from './ui/OverlayUI.js';
+import { QuizModal } from './ui/QuizModal.js';
+
+class BondQuestApp {
+  constructor() {
+    this.canvas = document.getElementById('gameCanvas');
+    this.state = new GameState();
+    this.audio = new SoundFX(this.state.muted);
+    this.assets = new AssetManager();
+    this.world = new WorldScene(this.canvas, this.assets);
+    this.cameraRig = new CameraRig(this.world.camera);
+    this.input = new InputManager(this.canvas);
+
+    this.hud = new HudUI();
+    this.overlays = new OverlayUI();
+    this.quizModal = new QuizModal();
+    this.dcModal = new DotCrossModal();
+
+    this.colliders = ARENA_BLOCKS.map((b) => ({ ...b, active: true }));
+    this.barriers = STAGE_BARRIERS.map((b) => ({ ...b, active: true }));
+    this.allColliders = [...this.colliders, ...this.barriers];
+
+    this.world.buildWhiteboxGeometry(this.colliders, this.barriers);
+
+    this.player = new Player(this.assets.createPlayerVisual());
+    this.world.scene.add(this.player.mesh);
+
+    this.enemies = [];
+    this.interactables = [];
+    this.hitstopTimer = 0;
+
+    this._bindUI();
+    this._syncLanguage();
+    this._setupWorldEntities();
+    this.overlays.show('title');
+    this.hud.setVisible(false);
+
+    // Expose read-only debug hooks for QA
+    window.__bqV2 = {
+      state: this.state,
+      player: this.player,
+      enemies: () => this.enemies,
+      camera: this.world.camera,
+      teleport: (x, y, z) => {
+        this.player.x = x;
+        this.player.y = y;
+        this.player.z = z;
+        this.player.syncMesh();
+      },
+    };
+
+    this.lastTime = performance.now();
+    requestAnimationFrame((now) => this._loop(now));
+  }
+
+  _bindUI() {
+    const toggleLang = () => {
+      this.audio.click();
+      this.state.lang = this.state.lang === 'en' ? 'zh' : 'en';
+      this.state.save();
+      this._syncLanguage();
+    };
+    const toggleMute = () => {
+      this.state.muted = !this.state.muted;
+      this.audio.setMuted(this.state.muted);
+      this.state.save();
+      this._syncLanguage();
+    };
+
+    document.getElementById('btnLangTitle').addEventListener('click', toggleLang);
+    document.getElementById('btnLangHud').addEventListener('click', toggleLang);
+    document.getElementById('btnMuteHud').addEventListener('click', toggleMute);
+    document.getElementById('btnPauseMute').addEventListener('click', toggleMute);
+
+    document.getElementById('btnStartTutorial').addEventListener('click', () => {
+      this.audio.click();
+      this.startRun(false);
+    });
+    document.getElementById('btnStartSandbox').addEventListener('click', () => {
+      this.audio.click();
+      this.startRun(true);
+    });
+
+    document.getElementById('btnRestartHud').addEventListener('click', () => this.startRun(this.state.isSandbox));
+    document.getElementById('btnPauseRestart').addEventListener('click', () => this.startRun(this.state.isSandbox));
+    document.getElementById('btnGameOverRestart').addEventListener('click', () => this.startRun(this.state.isSandbox));
+    document.getElementById('btnPlayAgain').addEventListener('click', () => this.startRun(false));
+    document.getElementById('btnEnterSandbox').addEventListener('click', () => this.startRun(true));
+
+    document.getElementById('btnPauseHud').addEventListener('click', () => this.setPaused(true));
+    document.getElementById('btnResume').addEventListener('click', () => this.setPaused(false));
+
+    const backToTitle = () => {
+      this.state.resetRun('title');
+      this.input.setGameplayActive(false);
+      this.hud.setVisible(false);
+      this.overlays.show('title');
+    };
+    document.getElementById('btnPauseTitle').addEventListener('click', backToTitle);
+    document.getElementById('btnGameOverTitle').addEventListener('click', backToTitle);
+
+    window.addEventListener('keydown', (e) => {
+      if (this.quizModal.handleKey(e.code) || this.dcModal.handleKey(e.code)) return;
+
+      if (e.code === 'Escape') {
+        if (this.state.mode === 'playing') this.setPaused(true);
+        else if (this.state.mode === 'paused') this.setPaused(false);
+      } else if (e.code === 'KeyR' && (this.state.mode === 'playing' || this.state.mode === 'gameover')) {
+        this.startRun(this.state.isSandbox);
+      } else if (e.code === 'KeyM' && this.state.mode === 'playing') {
+        toggleMute();
+      }
+    });
+  }
+
+  _syncLanguage() {
+    this.hud.applyLang(this.state.lang, this.state.muted);
+    this.overlays.applyLang(this.state.lang, this.state.muted);
+  }
+
+  _setupWorldEntities() {
+    this.world.dynamicGroup.clear();
+    this.enemies = [];
+    this.interactables = [];
+
+    // Spawn stage enemies & interactables
+    STAGES.forEach((st, stIdx) => {
+      st.enemies.forEach((ed) => {
+        const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
+        this.world.dynamicGroup.add(vis.root);
+        const enemy = new Enemy(ed, vis);
+        enemy.stageIndex = stIdx;
+        this.enemies.push(enemy);
+      });
+
+      const gateVis = this.assets.createInteractableVisual({ kind: st.gate.kind });
+      gateVis.root.position.set(st.gate.x, 0, st.gate.z);
+      this.world.dynamicGroup.add(gateVis.root);
+      this.interactables.push({
+        ...st.gate,
+        y: 0,
+        stageIndex: stIdx,
+        visual: gateVis,
+        cleared: false,
+      });
+
+      if (st.chest) {
+        const chestVis = this.assets.createInteractableVisual({ kind: 'chest' });
+        chestVis.root.position.set(st.chest.x, 0, st.chest.z);
+        this.world.dynamicGroup.add(chestVis.root);
+        this.interactables.push({
+          ...st.chest,
+          y: 0,
+          stageIndex: stIdx,
+          visual: chestVis,
+          cleared: false,
+        });
+      }
+    });
+
+    // Spawn Sandbox stations
+    SANDBOX_STATIONS.forEach((sb) => {
+      const vis = this.assets.createInteractableVisual({ kind: sb.kind, color: sb.color });
+      vis.root.position.set(sb.x, sb.y, sb.z);
+      this.world.dynamicGroup.add(vis.root);
+      this.interactables.push({
+        ...sb,
+        stageIndex: -1,
+        visual: vis,
+        cleared: false,
+      });
+    });
+  }
+
+  startRun(sandbox = false) {
+    this.state.resetRun('playing');
+    this.state.isSandbox = sandbox;
+    this._setupWorldEntities();
+
+    if (sandbox) {
+      this.barriers.forEach((b) => this.world.setBarrierActive(b.id, false));
+      this.player.reset({ x: 0, y: 0, z: -99 });
+      this._spawnSandboxWave();
+    } else {
+      this.barriers.forEach((b) => this.world.setBarrierActive(b.id, true));
+      this.player.reset({ x: 0, y: 0, z: 6 });
+    }
+
+    this.cameraRig.reset(this.player);
+    this.overlays.show(null);
+    this.hud.setVisible(true);
+    this.input.setGameplayActive(true);
+    this._updateInteractableVisuals();
+  }
+
+  setPaused(paused) {
+    if (paused && this.state.mode === 'playing') {
+      this.state.mode = 'paused';
+      this.input.setGameplayActive(false);
+      this.overlays.show('pause');
+    } else if (!paused && this.state.mode === 'paused') {
+      this.state.mode = 'playing';
+      this.overlays.show(null);
+      this.input.setGameplayActive(true);
+    }
+  }
+
+  _spawnSandboxWave() {
+    const spots = [
+      { id: `sb-e1-${Date.now()}`, x: -6, z: -112, hp: 70, isBoss: false },
+      { id: `sb-e2-${Date.now()}`, x: 6, z: -112, hp: 70, isBoss: false },
+      { id: `sb-boss-${Date.now()}`, x: 0, z: -114, hp: 160, isBoss: true },
+    ];
+    spots.forEach((ed) => {
+      const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
+      this.world.dynamicGroup.add(vis.root);
+      const enemy = new Enemy(ed, vis);
+      enemy.stageIndex = -1;
+      this.enemies.push(enemy);
+      this.world.spawnBurst(ed.x, 1.0, ed.z, 0xf43f5e, 8);
+    });
+    this.hud.showBanner(t(this.state.lang, 'bannerWaveSpawned'));
+  }
+
+  _stageEnemiesAlive(stageIdx) {
+    return this.enemies.filter((e) => e.alive && e.stageIndex === stageIdx).length;
+  }
+
+  _isInteractableUnlocked(item) {
+    if (this.state.isSandbox) return true;
+    if (item.stageIndex === -1) return true;
+    return this._stageEnemiesAlive(item.stageIndex) === 0;
+  }
+
+  _updateInteractableVisuals() {
+    for (const item of this.interactables) {
+      if (item.kind !== 'gate') continue;
+      const unlocked = item.cleared || this._isInteractableUnlocked(item);
+      const color = item.cleared ? 0x22c55e : unlocked ? 0x38bdf8 : 0xef4444;
+      item.visual.coreMat.color.setHex(color);
+      item.visual.ringMat.color.setHex(color);
+    }
+  }
+
+  _projectToScreen(wx, wy, wz) {
+    const v = new THREE.Vector3(wx, wy, wz).project(this.world.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+    };
+  }
+
+  _handleInteract(item) {
+    if (item.mode === 'spawn_wave') {
+      this._spawnSandboxWave();
+      this.audio.click();
+      return;
+    }
+
+    if (!this._isInteractableUnlocked(item)) {
+      this.audio.wrong();
+      this.hud.showBanner(t(this.state.lang, 'lockedGateHint'), 1.8);
+      return;
+    }
+
+    if (item.mode === 'quiz') {
+      this.state.mode = 'quiz';
+      this.input.setGameplayActive(false);
+      this.quizModal.open(item.compoundId, {
+        sandbox: this.state.isSandbox && !!item.allowSwitch,
+        lang: this.state.lang,
+        onAnswerEvent: (res) => {
+          if (res.correct) {
+            this.audio.correct();
+            this.state.quizStats.correctSteps++;
+            this.state.addScore(res.firstTry ? SCORING.quizFirstTry : SCORING.quizRetry);
+          } else {
+            this.audio.wrong();
+            this.state.quizStats.wrongSteps++;
+            if (res.isTrap) this.state.quizStats.misconceptionsCaught++;
+            this.state.addScore(SCORING.wrongPenalty);
+          }
+        },
+        onComplete: () => {
+          this.state.mode = 'playing';
+          this.input.setGameplayActive(true);
+          if (!this.state.isSandbox && !item.cleared) {
+            item.cleared = true;
+            this._onTutorialItemCleared(item.stageIndex);
+          }
+        },
+        onCloseSandbox: () => {
+          this.state.mode = 'playing';
+          this.input.setGameplayActive(true);
+        },
+      });
+    } else if (item.mode === 'dotcross') {
+      this.state.mode = 'dotcross';
+      this.input.setGameplayActive(false);
+      this.dcModal.open(item.dcId, {
+        sandbox: this.state.isSandbox && !!item.allowSwitch,
+        lang: this.state.lang,
+        onResult: (res) => {
+          if (res.correct) {
+            this.audio.correct();
+            this.state.quizStats.correctSteps++;
+            this.state.addScore(res.firstTry ? SCORING.dotCrossFirstTry : SCORING.dotCrossRetry);
+          } else {
+            this.audio.wrong();
+            this.state.quizStats.wrongSteps++;
+            this.state.addScore(SCORING.wrongPenalty);
+          }
+        },
+        onComplete: () => {
+          this.state.mode = 'playing';
+          this.input.setGameplayActive(true);
+          if (!this.state.isSandbox && !item.cleared) {
+            item.cleared = true;
+            this._onTutorialItemCleared(item.stageIndex);
+          }
+        },
+        onCloseSandbox: () => {
+          this.state.mode = 'playing';
+          this.input.setGameplayActive(true);
+        },
+      });
+    }
+  }
+
+  _onTutorialItemCleared(stageIdx) {
+    this.audio.stageClear();
+    this.state.addScore(SCORING.stageClear);
+    this._updateInteractableVisuals();
+
+    if (stageIdx < 2) {
+      const st = STAGES[stageIdx];
+      this.world.setBarrierActive(st.barrierId, false);
+      this.state.stageIndex = stageIdx + 1;
+      this.hud.showBanner(`${t(this.state.lang, 'bannerStageClear')} · ${t(this.state.lang, 'bannerBarrierDown')}`);
+    } else {
+      // Stage 3 requires BOTH Gate 3 and Reward Chest
+      const s3Done = this.interactables
+        .filter((x) => x.stageIndex === 2)
+        .every((x) => x.cleared);
+      if (s3Done) {
+        this.state.sandboxUnlocked = true;
+        this.state.save();
+        this.state.mode = 'victory';
+        this.input.setGameplayActive(false);
+        this.overlays.applyLang(this.state.lang, this.state.muted);
+        this.overlays.show('victory', this.state);
+      } else {
+        this.hud.showBanner(t(this.state.lang, 'objChest'));
+      }
+    }
+  }
+
+  _loop(now) {
+    const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    if (this.state.mode === 'title') {
+      this.cameraRig.updateTitleOrbit(rawDt);
+      this.world.render();
+      requestAnimationFrame((n) => this._loop(n));
+      return;
+    }
+
+    if (this.state.mode === 'playing') {
+      if (this.hitstopTimer > 0) {
+        this.hitstopTimer -= rawDt;
+      } else {
+        this._stepGameplay(rawDt);
+      }
+    }
+
+    this.world.updateFX(rawDt);
+    this.world.render();
+    this.input.endFrame();
+    requestAnimationFrame((n) => this._loop(n));
+  }
+
+  _stepGameplay(dt) {
+    this.state.tick(dt);
+    const look = this.input.consumeLook();
+    const hitWindow = this.player.update(dt, this.input, this.cameraRig.yaw, this.allColliders, this.audio);
+
+    // Player melee attack check
+    if (hitWindow) {
+      const fwdX = Math.sin(this.player.rotY);
+      const fwdZ = Math.cos(this.player.rotY);
+      let hitAny = false;
+
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const dx = e.x - this.player.x;
+        const dz = e.z - this.player.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > COMBAT.attackRange + e.radius || Math.abs(e.y - this.player.y) > 2.0) continue;
+        const dot = dist > 0.01 ? (dx / dist) * fwdX + (dz / dist) * fwdZ : 1;
+        if (dot < COMBAT.attackConeDot && dist > 1.2) continue;
+
+        hitAny = true;
+        const dmg = hitWindow.damage + this.state.combo * 2;
+        const kx = dist > 0.01 ? dx / dist : fwdX;
+        const kz = dist > 0.01 ? dz / dist : fwdZ;
+        const killed = e.takeDamage(dmg, kx, kz);
+
+        this.state.bumpCombo();
+        this.state.addScore(SCORING.hit);
+        this.world.spawnBurst(e.x, e.y + 1.0, e.z, hitWindow.heavy ? 0xfbbf24 : 0x38bdf8, hitWindow.heavy ? 12 : 7);
+
+        const scr = this._projectToScreen(e.x, e.y + e.height + 0.3, e.z);
+        this.hud.spawnFloatingText(scr.x, scr.y, `-${dmg}`, hitWindow.heavy ? '#fbbf24' : '#f8fafc');
+
+        if (killed) {
+          this.audio.enemyDown();
+          this.state.addScore(e.isBoss ? SCORING.bossKill : SCORING.kill);
+          this.world.spawnBurst(e.x, e.y + 1.0, e.z, 0xef4444, 16);
+          this._updateInteractableVisuals();
+        }
+      }
+
+      if (hitAny) {
+        this.audio.hit(hitWindow.heavy);
+        this.hitstopTimer = COMBAT.hitstopSec;
+        this.cameraRig.addShake(hitWindow.heavy ? 0.42 : 0.22);
+      }
+    }
+
+    // Update enemies & actor-actor separation
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.alive) continue;
+      const strike = e.update(dt, this.player, this.allColliders);
+      if (strike && this.player.takeDamage(strike.damage, strike.nx, strike.nz)) {
+        this.audio.hurt();
+        this.cameraRig.addShake(0.35);
+        const scr = this._projectToScreen(this.player.x, this.player.y + 1.8, this.player.z);
+        this.hud.spawnFloatingText(scr.x, scr.y, `-${strike.damage}`, '#f43f5e');
+        if (this.player.hp <= 0) {
+          this.state.mode = 'gameover';
+          this.input.setGameplayActive(false);
+          this.overlays.show('gameover');
+          return;
+        }
+      }
+
+      // Enemy vs Player separation
+      resolveCircleVsCircle(this.player, e, 0.55, e.radius, 0.35);
+      // Enemy vs Enemy separation
+      for (let j = i + 1; j < this.enemies.length; j++) {
+        if (this.enemies[j].alive) {
+          resolveCircleVsCircle(e, this.enemies[j], e.radius, this.enemies[j].radius, 0.5);
+        }
+      }
+    }
+    this.player.syncMesh();
+
+    // Find nearest interactable
+    let nearest = null;
+    let bestDist = 3.2;
+    for (const item of this.interactables) {
+      if (item.cleared && !this.state.isSandbox) continue;
+      const d = Math.hypot(item.x - this.player.x, item.z - this.player.z);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = item;
+      }
+    }
+
+    if (nearest && this.input.consumePress('KeyE')) {
+      this._handleInteract(nearest);
+    }
+
+    this.cameraRig.update(dt, this.player, look, this.allColliders);
+
+    // Build objective & prompt text
+    const lang = this.state.lang;
+    let objectiveText = t(lang, 'objSandbox');
+    if (!this.state.isSandbox) {
+      const st = STAGES[this.state.stageIndex];
+      const alive = this._stageEnemiesAlive(this.state.stageIndex);
+      if (alive > 0) {
+        objectiveText = `${t(lang, 'objDefeat')} (${st.enemies.length - alive}/${st.enemies.length})`;
+      } else if (this.state.stageIndex === 2) {
+        const gateDone = this.interactables.find((x) => x.id === 'gate-3')?.cleared;
+        const chestDone = this.interactables.find((x) => x.id === 'chest-3')?.cleared;
+        objectiveText = !gateDone ? t(lang, 'objGate') : !chestDone ? t(lang, 'objChest') : '';
+      } else {
+        objectiveText = t(lang, 'objGate');
+      }
+    }
+
+    let interactText = '';
+    let interactLocked = false;
+    if (nearest) {
+      const unlocked = this._isInteractableUnlocked(nearest);
+      const lbl = lang === 'zh' ? nearest.labelZh : nearest.labelEn;
+      if (!unlocked) {
+        interactText = `${lbl} — ${t(lang, 'lockedGateHint')}`;
+        interactLocked = true;
+      } else {
+        interactText = `${t(lang, 'promptPrefix')} ${lbl}`;
+      }
+    }
+
+    this.hud.update(dt, {
+      state: this.state,
+      player: this.player,
+      objectiveText,
+      interactText,
+      interactLocked,
+      pointerLocked: this.input.pointerLocked,
+    });
+  }
+}
+
+new BondQuestApp();

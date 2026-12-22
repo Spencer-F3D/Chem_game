@@ -1,18 +1,21 @@
 {
   "name": "bond-quest",
-  "version": "0.2.1",
+  "version": "2.0.0",
   "private": true,
-  "description": "鍵界 Bond Quest — 化學鍵 3D 開放世界學習遊戲",
+  "description": "鍵界 Bond Quest V2 — 3D 化學鍵學習動作冒險遊戲",
   "type": "module",
   "scripts": {
-    "build": "python build.py && node scripts/tests/verify.mjs",
-    "verify": "node scripts/tests/verify.mjs",
-    "watch": "node scripts/watch.mjs",
-    "watch:push": "node scripts/watch.mjs --push",
-    "ship": "node scripts/ship.mjs",
-    "upload": "node scripts/upload.mjs",
-    "connect": "node scripts/connect-github.mjs",
-    "status": "node scripts/status.mjs"
+    "dev": "vite",
+    "build": "vite build && node scripts/postbuild.mjs",
+    "preview": "vite preview --outDir site",
+    "verify": "node scripts/verify.mjs",
+    "ship": "npm run build && npm run verify"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
   },
   "engines": {
     "node": ">=18"

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-version" content="2.0.0" />
+    <title>Bond Quest V2 — 3D Chemistry Action</title>
+  </head>
+  <body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Layer -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-panel hud-left">
+          <div class="stage-row">
+            <span id="hudStageBadge" class="badge badge-stage">STAGE 1/3</span>
+            <span id="hudStageName" class="stage-name">Stage 1 · Ionic Plains</span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label">
+              <span id="lblHp">HP</span>
+              <span id="hudHpText" class="mono">100 / 100</span>
+            </div>
+            <div class="bar-track">
+              <div id="hudHpFill" class="bar-fill bar-hp" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label">
+              <span id="lblDash">DASH</span>
+              <span id="hudDashText" class="mono">READY</span>
+            </div>
+            <div class="bar-track bar-track-sm">
+              <div id="hudDashFill" class="bar-fill bar-dash" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="objective-box">
+            <span id="lblObj" class="obj-tag">OBJECTIVE</span>
+            <span id="hudObjective">Defeat enemies (0/2)</span>
+          </div>
+        </div>
+
+        <div class="hud-panel hud-right">
+          <div class="metrics-row">
+            <div class="metric">
+              <span id="lblScore" class="metric-lbl">SCORE</span>
+              <span id="hudScore" class="metric-val mono">0</span>
+            </div>
+            <div class="metric">
+              <span id="lblBest" class="metric-lbl">BEST</span>
+              <span id="hudBest" class="metric-val mono">0</span>
+            </div>
+            <div class="metric">
+              <span id="lblTime" class="metric-lbl">TIME</span>
+              <span id="hudTime" class="metric-val mono">00:00</span>
+            </div>
+            <div id="hudComboPill" class="combo-pill hidden">
+              <span id="hudComboVal" class="mono">x2</span>
+              <span id="lblCombo">COMBO</span>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <button id="btnLangHud" class="btn-chip" type="button">EN / 繁中</button>
+            <button id="btnMuteHud" class="btn-chip" type="button">Sound [M]</button>
+            <button id="btnRestartHud" class="btn-chip" type="button">Restart [R]</button>
+            <button id="btnPauseHud" class="btn-chip" type="button">Pause [Esc]</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="reticle" class="reticle hidden"></div>
+      <div id="floatingLayer" class="floating-layer"></div>
+      <div id="banner" class="banner hidden"></div>
+
+      <div class="hud-bottom">
+        <div id="interactPrompt" class="interact-prompt hidden"></div>
+        <div id="lockHint" class="lock-hint">Click 3D view to lock mouse · Esc to unlock</div>
+        <div id="keybar" class="keybar">
+          WASD Move · Space Jump · Shift Dash · LMB/J Attack · E Interact · R Restart · M Mute
+        </div>
+      </div>
+    </div>
+
+    <!-- Title / Pause / GameOver / Victory Overlays -->
+    <div id="overlayRoot" class="overlay-backdrop">
+      <div id="titleCard" class="modal-card title-card">
+        <div class="title-header">
+          <div>
+            <div class="version-pill mono">v2.0.0 · WHITEBOX</div>
+            <h1 id="titleHeading">BOND QUEST V2</h1>
+            <p id="titleSub" class="subtitle">3D Chemistry Action Whitebox</p>
+          </div>
+          <button id="btnLangTitle" class="btn-chip btn-lang-lg" type="button">EN / 繁中</button>
+        </div>
+
+        <div class="title-actions">
+          <button id="btnStartTutorial" class="btn-primary" type="button">Start Tutorial (3 Stages)</button>
+          <button id="btnStartSandbox" class="btn-secondary" type="button">Open-World Sandbox</button>
+        </div>
+
+        <div class="controls-grid-wrap">
+          <h3 id="lblControlsTitle">PC Controls</h3>
+          <div id="controlsGrid" class="controls-grid"></div>
+        </div>
+      </div>
+
+      <div id="pauseCard" class="modal-card compact-card hidden">
+        <h2 id="pauseTitle">PAUSED</h2>
+        <p id="pauseHint" class="muted">Click Resume or press Esc to return to 3D play.</p>
+        <div class="stack-btns">
+          <button id="btnResume" class="btn-primary" type="button">Resume</button>
+          <button id="btnPauseRestart" class="btn-secondary" type="button">Restart</button>
+          <button id="btnPauseMute" class="btn-secondary" type="button">Sound</button>
+          <button id="btnPauseTitle" class="btn-ghost" type="button">Title Screen</button>
+        </div>
+      </div>
+
+      <div id="gameOverCard" class="modal-card compact-card hidden">
+        <h2 id="gameOverTitle" class="danger-text">SIGNAL LOST</h2>
+        <p id="gameOverDesc" class="muted">Your stability dropped to zero. Ready for another run?</p>
+        <div class="stack-btns">
+          <button id="btnGameOverRestart" class="btn-primary" type="button">Restart [R]</button>
+          <button id="btnGameOverTitle" class="btn-ghost" type="button">Title Screen</button>
+        </div>
+      </div>
+
+      <div id="victoryCard" class="modal-card summary-card hidden">
+        <h2 id="victoryTitle" class="success-text">TUTORIAL COMPLETE</h2>
+        <p id="victoryDesc" class="muted">All 3 whitebox stages cleared! Enter the Open-World Sandbox or replay.</p>
+        <div id="summaryStats" class="summary-stats"></div>
+        <div class="title-actions">
+          <button id="btnEnterSandbox" class="btn-primary" type="button">Enter Open-World Sandbox</button>
+          <button id="btnPlayAgain" class="btn-secondary" type="button">Play Again</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pure-English Chemistry Classification Modal -->
+    <div id="quizModal" class="overlay-backdrop hidden">
+      <div class="modal-card quiz-card">
+        <div id="quizSandboxBar" class="sandbox-bar hidden">
+          <label id="lblSandboxQuiz" for="quizCompoundSelect">Compound:</label>
+          <select id="quizCompoundSelect" class="select-input"></select>
+          <button id="btnQuizCloseSandbox" class="btn-chip" type="button">Close [Esc]</button>
+        </div>
+
+        <div class="quiz-head">
+          <span id="quizFormulaBadge" class="formula-badge">NaCl</span>
+          <div id="quizStepDots" class="step-dots"></div>
+        </div>
+
+        <h2 id="quizPrompt" class="quiz-prompt">What types of elements make up NaCl?</h2>
+        <div id="quizOptions" class="quiz-options"></div>
+
+        <div id="quizFeedback" class="feedback-box hidden">
+          <div id="quizFeedbackTitle" class="feedback-title"></div>
+          <p id="quizFeedbackText" class="feedback-text"></p>
+          <button id="btnQuizContinue" class="btn-primary" type="button">Continue [Enter]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pure-English Interactive Dot-and-Cross Modal -->
+    <div id="dcModal" class="overlay-backdrop hidden">
+      <div class="modal-card dc-card">
+        <div id="dcSandboxBar" class="sandbox-bar hidden">
+          <label id="lblSandboxDc" for="dcSelect">Diagram:</label>
+          <select id="dcSelect" class="select-input"></select>
+          <button id="btnDcCloseSandbox" class="btn-chip" type="button">Close [Esc]</button>
+        </div>
+
+        <div class="dc-head">
+          <div>
+            <span id="dcCompoundBadge" class="formula-badge">H₂O</span>
+            <span id="dcTypeBadge" class="type-badge">Covalent Dot-and-Cross</span>
+          </div>
+          <div class="dc-head-actions">
+            <button id="btnDcHint" class="btn-chip" type="button">Hint</button>
+          </div>
+        </div>
+
+        <div class="dc-body">
+          <div class="dc-canvas-wrap">
+            <svg id="dcSvg" viewBox="0 0 880 500" class="dc-svg" aria-label="Dot and Cross Diagram"></svg>
+          </div>
+          <div class="dc-controls">
+            <div id="dcControlsList" class="dc-controls-list"></div>
+            <div id="dcTally" class="dc-tally"></div>
+            <div id="dcHintBox" class="hint-box hidden"></div>
+            <div id="dcFeedback" class="feedback-box hidden">
+              <div id="dcFeedbackTitle" class="feedback-title"></div>
+              <p id="dcFeedbackText" class="feedback-text"></p>
+            </div>
+            <div class="dc-submit-row">
+              <button id="btnDcCheck" class="btn-primary" type="button">Check Diagram</button>
+              <button id="btnDcContinue" class="btn-primary hidden" type="button">Continue [Enter]</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
