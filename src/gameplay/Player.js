@@ -25,9 +25,14 @@ export class Player {
     this.hurtIframes = 0;
 
     this.dashTimer = 0;
+    this.dashIframes = 0;
     this.dashCooldown = 0;
     this.dashDirX = 0;
     this.dashDirZ = -1;
+
+    this.ultIframes = 0;
+    this.skillCooldown = 0;
+    this.ultEnergy = 0;
 
     this.comboIndex = 0;
     this.comboResetTimer = 0;
@@ -41,7 +46,11 @@ export class Player {
   }
 
   isInvulnerable() {
-    return this.hurtIframes > 0 || this.dashTimer > -0.07; // dash i-frames slightly exceed dash
+    return this.hurtIframes > 0 || this.dashIframes > 0 || this.ultIframes > 0;
+  }
+
+  addEnergy(amount) {
+    this.ultEnergy = Math.min(COMBAT.ultMaxEnergy, this.ultEnergy + amount);
   }
 
   takeDamage(amount, knockX = 0, knockZ = 0) {
@@ -57,7 +66,10 @@ export class Player {
 
   update(dt, input, cameraYaw, colliders, audio) {
     if (this.hurtIframes > 0) this.hurtIframes = Math.max(0, this.hurtIframes - dt);
+    if (this.dashIframes > 0) this.dashIframes = Math.max(0, this.dashIframes - dt);
+    if (this.ultIframes > 0) this.ultIframes = Math.max(0, this.ultIframes - dt);
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.skillCooldown > 0) this.skillCooldown = Math.max(0, this.skillCooldown - dt);
     if (this.comboResetTimer > 0) {
       this.comboResetTimer -= dt;
       if (this.comboResetTimer <= 0) this.comboIndex = 0;
@@ -99,6 +111,7 @@ export class Player {
     // Dash trigger
     if ((input.consumePress('ShiftLeft') || input.consumePress('ShiftRight')) && this.dashCooldown <= 0 && this.dashTimer <= 0) {
       this.dashTimer = PHYSICS.dashDuration;
+      this.dashIframes = PHYSICS.dashIframes;
       this.dashCooldown = PHYSICS.dashCooldown;
       if (len > 0) {
         this.dashDirX = moveX;
@@ -219,12 +232,47 @@ export class Player {
       }
     }
 
+    // Skill trigger (Q / K)
+    let skillCast = null;
+    if ((input.consumePress('KeyQ') || input.consumePress('KeyK')) && this.skillCooldown <= 0) {
+      this.skillCooldown = COMBAT.skillCooldown;
+      this.addEnergy(COMBAT.skillEnergyGain);
+      this.scaleY = 0.78;
+      this.scaleXZ = 1.25;
+      audio?.skill();
+      skillCast = {
+        damage: COMBAT.skillDamage,
+        radius: COMBAT.skillRadius,
+        knockback: COMBAT.skillKnockback,
+      };
+    }
+
+    // Ultimate trigger (F)
+    let ultCast = null;
+    if (input.consumePress('KeyF') && this.ultEnergy >= COMBAT.ultMaxEnergy) {
+      this.ultEnergy = 0;
+      this.ultIframes = COMBAT.ultIframes;
+      this.hp = Math.min(this.maxHp, this.hp + COMBAT.ultHeal);
+      this.scaleY = 1.35;
+      this.scaleXZ = 0.85;
+      audio?.ultimate();
+      ultCast = {
+        damage: COMBAT.ultDamage,
+        radius: COMBAT.ultRadius,
+        knockback: COMBAT.ultKnockback,
+        heal: COMBAT.ultHeal,
+      };
+    }
+
     // Squash & stretch recovery
     this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 14);
     this.scaleXZ += (1 - this.scaleXZ) * Math.min(1, dt * 14);
 
-    // Visual flash on i-frames / dash
-    if (this.dashTimer > 0) {
+    // Visual flash on i-frames / dash / ultimate
+    if (this.ultIframes > 0) {
+      this.visual.cubeMat.emissive.setHex(0xfbbf24);
+      this.visual.cubeMat.emissiveIntensity = 0.9;
+    } else if (this.dashTimer > 0) {
       this.visual.cubeMat.emissive.setHex(0x0284c7);
       this.visual.cubeMat.emissiveIntensity = 0.8;
     } else if (this.hurtIframes > 0 && Math.floor(this.hurtIframes * 20) % 2 === 0) {
@@ -236,7 +284,7 @@ export class Player {
     }
 
     this.syncMesh();
-    return attackHitWindow;
+    return { normalHit: attackHitWindow, skillCast, ultCast };
   }
 
   _startAttack(audio) {

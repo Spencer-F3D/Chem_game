@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 
 export const PHYSICS = {
   gravity: -32,
@@ -37,6 +37,20 @@ export const COMBAT = {
   knockbackSpeed: 9.5,
   playerMaxHp: 100,
   playerHurtIframes: 0.65,
+  hitEnergyGain: 12,
+  heavyHitEnergyGain: 18,
+  quizEnergyGain: 20,
+  skillDamage: 55,
+  skillRadius: 4.8,
+  skillCooldown: 5.0,
+  skillKnockback: 13,
+  skillEnergyGain: 34,
+  ultMaxEnergy: 100,
+  ultDamage: 140,
+  ultRadius: 8.5,
+  ultKnockback: 18,
+  ultIframes: 0.65,
+  ultHeal: 15,
 };
 
 export const CAMERA = {

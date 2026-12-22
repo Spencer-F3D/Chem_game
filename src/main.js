@@ -196,6 +196,7 @@ class BondQuestApp {
     if (sandbox) {
       this.barriers.forEach((b) => this.world.setBarrierActive(b.id, false));
       this.player.reset({ x: 0, y: 0, z: -99 });
+      this.player.ultEnergy = COMBAT.ultMaxEnergy;
       this._spawnSandboxWave();
     } else {
       this.barriers.forEach((b) => this.world.setBarrierActive(b.id, true));
@@ -289,6 +290,7 @@ class BondQuestApp {
           if (res.correct) {
             this.audio.correct();
             this.state.quizStats.correctSteps++;
+            this.player.addEnergy(COMBAT.quizEnergyGain);
             this.state.addScore(res.firstTry ? SCORING.quizFirstTry : SCORING.quizRetry);
           } else {
             this.audio.wrong();
@@ -320,6 +322,7 @@ class BondQuestApp {
           if (res.correct) {
             this.audio.correct();
             this.state.quizStats.correctSteps++;
+            this.player.addEnergy(COMBAT.quizEnergyGain);
             this.state.addScore(res.firstTry ? SCORING.dotCrossFirstTry : SCORING.dotCrossRetry);
           } else {
             this.audio.wrong();
@@ -396,13 +399,57 @@ class BondQuestApp {
     requestAnimationFrame((n) => this._loop(n));
   }
 
+  _damageEnemy(e, dmg, kx, kz, { burstColor = 0x38bdf8, burstCount = 7, textColor = '#f8fafc', energyGain = 0 } = {}) {
+    const killed = e.takeDamage(dmg, kx, kz);
+    this.state.bumpCombo();
+    this.state.addScore(SCORING.hit);
+    if (energyGain > 0) this.player.addEnergy(energyGain);
+    this.world.spawnBurst(e.x, e.y + 1.0, e.z, burstColor, burstCount);
+
+    const scr = this._projectToScreen(e.x, e.y + e.height + 0.3, e.z);
+    this.hud.spawnFloatingText(scr.x, scr.y, `-${dmg}`, textColor);
+
+    if (killed) {
+      this.audio.enemyDown();
+      this.state.addScore(e.isBoss ? SCORING.bossKill : SCORING.kill);
+      this.world.spawnBurst(e.x, e.y + 1.0, e.z, 0xef4444, 16);
+      this._updateInteractableVisuals();
+    }
+  }
+
+  _applyRadialCast(cast, { ringColor, burstColor, textColor, hitstop, shake, knockMul = 1 }) {
+    this.world.spawnShockwave(this.player.x, this.player.y + 0.14, this.player.z, cast.radius, ringColor, 0.44);
+    this.world.spawnBurst(this.player.x, this.player.y + 0.8, this.player.z, ringColor, 14);
+    let hitAny = false;
+
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - this.player.x;
+      const dz = e.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > cast.radius + e.radius || Math.abs(e.y - this.player.y) > 2.8) continue;
+
+      hitAny = true;
+      const kx = dist > 0.01 ? (dx / dist) * knockMul : 0;
+      const kz = dist > 0.01 ? (dz / dist) * knockMul : 1;
+      const dmg = cast.damage + this.state.combo * 2;
+      this._damageEnemy(e, dmg, kx, kz, { burstColor, burstCount: 12, textColor });
+    }
+
+    if (hitAny) {
+      this.audio.hit(true);
+      this.hitstopTimer = hitstop;
+    }
+    this.cameraRig.addShake(shake);
+  }
+
   _stepGameplay(dt) {
     this.state.tick(dt);
     const look = this.input.consumeLook();
-    const hitWindow = this.player.update(dt, this.input, this.cameraRig.yaw, this.allColliders, this.audio);
+    const { normalHit, skillCast, ultCast } = this.player.update(dt, this.input, this.cameraRig.yaw, this.allColliders, this.audio);
 
-    // Player melee attack check
-    if (hitWindow) {
+    // 1. Normal 3-hit melee attack
+    if (normalHit) {
       const fwdX = Math.sin(this.player.rotY);
       const fwdZ = Math.cos(this.player.rotY);
       let hitAny = false;
@@ -417,31 +464,49 @@ class BondQuestApp {
         if (dot < COMBAT.attackConeDot && dist > 1.2) continue;
 
         hitAny = true;
-        const dmg = hitWindow.damage + this.state.combo * 2;
+        const dmg = normalHit.damage + this.state.combo * 2;
         const kx = dist > 0.01 ? dx / dist : fwdX;
         const kz = dist > 0.01 ? dz / dist : fwdZ;
-        const killed = e.takeDamage(dmg, kx, kz);
-
-        this.state.bumpCombo();
-        this.state.addScore(SCORING.hit);
-        this.world.spawnBurst(e.x, e.y + 1.0, e.z, hitWindow.heavy ? 0xfbbf24 : 0x38bdf8, hitWindow.heavy ? 12 : 7);
-
-        const scr = this._projectToScreen(e.x, e.y + e.height + 0.3, e.z);
-        this.hud.spawnFloatingText(scr.x, scr.y, `-${dmg}`, hitWindow.heavy ? '#fbbf24' : '#f8fafc');
-
-        if (killed) {
-          this.audio.enemyDown();
-          this.state.addScore(e.isBoss ? SCORING.bossKill : SCORING.kill);
-          this.world.spawnBurst(e.x, e.y + 1.0, e.z, 0xef4444, 16);
-          this._updateInteractableVisuals();
-        }
+        this._damageEnemy(e, dmg, kx, kz, {
+          burstColor: normalHit.heavy ? 0xfbbf24 : 0x38bdf8,
+          burstCount: normalHit.heavy ? 12 : 7,
+          textColor: normalHit.heavy ? '#fbbf24' : '#f8fafc',
+          energyGain: normalHit.heavy ? COMBAT.heavyHitEnergyGain : COMBAT.hitEnergyGain,
+        });
       }
 
       if (hitAny) {
-        this.audio.hit(hitWindow.heavy);
+        this.audio.hit(normalHit.heavy);
         this.hitstopTimer = COMBAT.hitstopSec;
-        this.cameraRig.addShake(hitWindow.heavy ? 0.42 : 0.22);
+        this.cameraRig.addShake(normalHit.heavy ? 0.42 : 0.22);
       }
+    }
+
+    // 2. Skill cast (Q / K)
+    if (skillCast) {
+      this._applyRadialCast(skillCast, {
+        ringColor: 0x38bdf8,
+        burstColor: 0x38bdf8,
+        textColor: '#38bdf8',
+        hitstop: 0.05,
+        shake: 0.32,
+        knockMul: 1.3,
+      });
+    }
+
+    // 3. Ultimate cast (F)
+    if (ultCast) {
+      this.world.spawnShockwave(this.player.x, this.player.y + 0.16, this.player.z, ultCast.radius * 0.65, 0x38bdf8, 0.36);
+      this._applyRadialCast(ultCast, {
+        ringColor: 0xfbbf24,
+        burstColor: 0xfbbf24,
+        textColor: '#fbbf24',
+        hitstop: 0.075,
+        shake: 0.55,
+        knockMul: 1.7,
+      });
+      const pScr = this._projectToScreen(this.player.x, this.player.y + 1.9, this.player.z);
+      this.hud.spawnFloatingText(pScr.x, pScr.y, `+${ultCast.heal} HP`, '#22c55e');
     }
 
     // Update enemies & actor-actor separation
@@ -451,6 +516,7 @@ class BondQuestApp {
       const strike = e.update(dt, this.player, this.allColliders);
       if (strike && this.player.takeDamage(strike.damage, strike.nx, strike.nz)) {
         this.audio.hurt();
+        this.hud.flashDamage();
         this.cameraRig.addShake(0.35);
         const scr = this._projectToScreen(this.player.x, this.player.y + 1.8, this.player.z);
         this.hud.spawnFloatingText(scr.x, scr.y, `-${strike.damage}`, '#f43f5e');
@@ -490,6 +556,24 @@ class BondQuestApp {
     }
 
     this.cameraRig.update(dt, this.player, look, this.allColliders);
+
+    // Project alive enemy HP bars (damaged enemies or bosses within range)
+    const barItems = [];
+    const projV = new THREE.Vector3();
+    for (const e of this.enemies) {
+      if (!e.alive || (!e.isBoss && e.hp >= e.maxHp)) continue;
+      if (Math.hypot(e.x - this.player.x, e.z - this.player.z) > 32) continue;
+      projV.set(e.x, e.y + e.height + 0.45, e.z).project(this.world.camera);
+      if (projV.z > 1) continue;
+      barItems.push({
+        x: (projV.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-projV.y * 0.5 + 0.5) * window.innerHeight,
+        hp: e.hp,
+        maxHp: e.maxHp,
+        isBoss: e.isBoss,
+      });
+    }
+    this.hud.updateEnemyBars(barItems);
 
     // Build objective & prompt text
     const lang = this.state.lang;

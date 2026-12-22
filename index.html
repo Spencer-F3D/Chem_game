@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="application-version" content="2.0.0" />
+    <meta name="application-version" content="2.1.0" />
     <title>Bond Quest V2 — 3D Chemistry Action</title>
   </head>
   <body>
@@ -69,9 +69,45 @@
         </div>
       </div>
 
+      <div id="damageFlash" class="damage-flash"></div>
+      <div id="enemyBarsLayer" class="enemy-bars-layer"></div>
       <div id="reticle" class="reticle hidden"></div>
       <div id="floatingLayer" class="floating-layer"></div>
       <div id="banner" class="banner hidden"></div>
+
+      <div id="skillBar" class="skill-bar">
+        <div class="skill-slot" id="slotNormal">
+          <div class="skill-top">
+            <span id="lblSkillNormal" class="skill-name">NORMAL</span>
+            <span class="ctrl-key">LMB/J</span>
+          </div>
+          <div class="combo-pips">
+            <span id="comboPip0" class="combo-pip"></span>
+            <span id="comboPip1" class="combo-pip"></span>
+            <span id="comboPip2" class="combo-pip"></span>
+          </div>
+        </div>
+        <div class="skill-slot" id="slotSkill">
+          <div class="skill-top">
+            <span id="lblSkillActive" class="skill-name">SKILL</span>
+            <span class="ctrl-key">Q</span>
+          </div>
+          <div class="bar-track bar-track-sm">
+            <div id="skillCdFill" class="bar-fill bar-dash" style="width: 100%"></div>
+          </div>
+          <div id="skillStatus" class="skill-status mono">READY</div>
+        </div>
+        <div class="skill-slot" id="slotUlt">
+          <div class="skill-top">
+            <span id="lblSkillUlt" class="skill-name">ULTIMATE</span>
+            <span class="ctrl-key">F</span>
+          </div>
+          <div class="bar-track bar-track-sm">
+            <div id="ultEnergyFill" class="bar-fill bar-ult" style="width: 0%"></div>
+          </div>
+          <div id="ultStatus" class="skill-status mono">0%</div>
+        </div>
+      </div>
 
       <div class="hud-bottom">
         <div id="interactPrompt" class="interact-prompt hidden"></div>
@@ -87,7 +123,7 @@
       <div id="titleCard" class="modal-card title-card">
         <div class="title-header">
           <div>
-            <div class="version-pill mono">v2.0.0 · WHITEBOX</div>
+            <div class="version-pill mono">v2.1.0 · WHITEBOX</div>
             <h1 id="titleHeading">BOND QUEST V2</h1>
             <p id="titleSub" class="subtitle">3D Chemistry Action Whitebox</p>
           </div>

@@ -1,3 +1,4 @@
+import { COMBAT } from '../config/constants.js';
 import { t } from '../config/i18n.js';
 
 export class HudUI {
@@ -33,6 +34,21 @@ export class HudUI {
       lblBest: document.getElementById('lblBest'),
       lblTime: document.getElementById('lblTime'),
       lblCombo: document.getElementById('lblCombo'),
+      damageFlash: document.getElementById('damageFlash'),
+      enemyBars: document.getElementById('enemyBarsLayer'),
+      lblSkillNormal: document.getElementById('lblSkillNormal'),
+      lblSkillActive: document.getElementById('lblSkillActive'),
+      lblSkillUlt: document.getElementById('lblSkillUlt'),
+      comboPips: [
+        document.getElementById('comboPip0'),
+        document.getElementById('comboPip1'),
+        document.getElementById('comboPip2'),
+      ],
+      skillCdFill: document.getElementById('skillCdFill'),
+      skillStatus: document.getElementById('skillStatus'),
+      ultEnergyFill: document.getElementById('ultEnergyFill'),
+      ultStatus: document.getElementById('ultStatus'),
+      slotUlt: document.getElementById('slotUlt'),
     };
     this.bannerTimer = 0;
   }
@@ -55,6 +71,27 @@ export class HudUI {
     this.el.btnPause.textContent = `${t(lang, 'btnPause')} [Esc]`;
     this.el.lockHint.textContent = t(lang, 'clickToLock');
     this.el.keybar.textContent = t(lang, 'keybar');
+    this.el.lblSkillNormal.textContent = t(lang, 'skillNormalName');
+    this.el.lblSkillActive.textContent = t(lang, 'skillActiveName');
+    this.el.lblSkillUlt.textContent = t(lang, 'skillUltName');
+  }
+
+  flashDamage() {
+    this.el.damageFlash.classList.add('active');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        this.el.damageFlash.classList.remove('active');
+      });
+    });
+  }
+
+  updateEnemyBars(items) {
+    this.el.enemyBars.innerHTML = items
+      .map((it) => {
+        const pct = Math.max(0, Math.min(100, (it.hp / it.maxHp) * 100));
+        return `<div class="enemy-hp-wrap ${it.isBoss ? 'boss' : ''}" style="left:${it.x}px;top:${it.y}px"><div class="enemy-hp-fill" style="width:${pct}%"></div></div>`;
+      })
+      .join('');
   }
 
   showBanner(text, dur = 2.0) {
@@ -117,6 +154,23 @@ export class HudUI {
 
     this.el.reticle.classList.toggle('hidden', !pointerLocked || state.mode !== 'playing');
     this.el.lockHint.classList.toggle('hidden', pointerLocked || state.mode !== 'playing');
+
+    // Combat skill bar sync
+    this.el.comboPips.forEach((pip, i) => {
+      const lit = player.attackTimer > 0 ? i <= player.comboIndex : i < player.comboIndex;
+      pip.classList.toggle('active', lit);
+    });
+
+    const skReady = player.skillCooldown <= 0;
+    const skPct = skReady ? 100 : Math.max(0, (1 - player.skillCooldown / COMBAT.skillCooldown) * 100);
+    this.el.skillCdFill.style.width = `${skPct}%`;
+    this.el.skillStatus.textContent = skReady ? t(lang, 'skillReady') : `${player.skillCooldown.toFixed(1)}s`;
+
+    const ultPct = Math.max(0, Math.min(100, (player.ultEnergy / COMBAT.ultMaxEnergy) * 100));
+    this.el.ultEnergyFill.style.width = `${ultPct}%`;
+    const ultReady = player.ultEnergy >= COMBAT.ultMaxEnergy;
+    this.el.slotUlt.classList.toggle('ready', ultReady);
+    this.el.ultStatus.textContent = ultReady ? t(lang, 'skillReady') : `${Math.floor(ultPct)}%`;
 
     if (interactText) {
       this.el.interactPrompt.textContent = interactText;

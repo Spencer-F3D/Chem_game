@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.0.0**（Vite + Three.js 3D 白盒重建版）。舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 本專案現行版本：**v2.1.0**（Vite + Three.js 3D 白盒重建版）。舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 

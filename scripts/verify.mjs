@@ -3,11 +3,13 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { APP_VERSION } from '../src/config/constants.js';
+import { APP_VERSION, COMBAT } from '../src/config/constants.js';
 import { UI_STRINGS } from '../src/config/i18n.js';
 import { COMPOUNDS, DOTCROSS, GIANT_IDS, GLOSSARY } from '../src/data/chemistry.js';
 import { clampToArena, raycastCameraDistance, resolveActorVsBoxes, resolveCircleVsCircle } from '../src/engine/Physics.js';
 import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
+import { Enemy } from '../src/gameplay/Enemy.js';
+import { Player } from '../src/gameplay/Player.js';
 import { QuizSession, buildQuizSteps } from '../src/gameplay/QuizEngine.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -166,7 +168,64 @@ test('i18n: EN and ZH UI chrome keys match and are non-empty', () => {
   }
 });
 
-// 8. Version sync check
+// 8. Combat: enemy damage, i-frames, skill CD, and ultimate energy gates
+test('combat: player takes enemy damage when not dashing, i-frames, skill & ult gates work', () => {
+  const mkPlayerVisual = () => ({
+    root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
+    bodyGroup: { scale: { set() {} } },
+    cubeMat: { emissive: { setHex() {} }, emissiveIntensity: 0 },
+    slashMat: { opacity: 0 },
+    slashMesh: { rotation: { z: 0 } },
+  });
+  const mkEnemyVisual = () => ({
+    root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
+    cyl: { scale: { set() {} } },
+    cylMat: { emissive: { setHex() {} }, emissiveIntensity: 0 },
+    windupRingMat: { opacity: 0 },
+    height: 1.75,
+    radius: 0.54,
+  });
+
+  const player = new Player(mkPlayerVisual());
+  assert.equal(player.isInvulnerable(), false, 'player must NOT be invulnerable at rest');
+  assert.equal(player.takeDamage(12, 0, 1), true, 'player should take damage when vulnerable');
+  assert.equal(player.hp, 88);
+  assert.equal(player.takeDamage(12, 0, 1), false, 'player should be protected by hurt i-frames');
+
+  // Enemy windup strike hits player
+  const freshPlayer = new Player(mkPlayerVisual());
+  const enemy = new Enemy({ id: 't1', x: 0, z: 4.8, hp: 70, isBoss: false }, mkEnemyVisual());
+  enemy.state = 'windup';
+  enemy.stateTimer = 0.01;
+  const strike = enemy.update(0.02, freshPlayer, []);
+  assert.ok(strike && strike.damage === 12, 'enemy lunge should deliver 12 damage');
+  assert.equal(freshPlayer.takeDamage(strike.damage, strike.nx, strike.nz), true);
+  assert.equal(freshPlayer.hp, 88);
+
+  // Skill & Ultimate gates
+  const pressed = new Set(['KeyQ', 'KeyF']);
+  const mockInput = {
+    isDown: () => false,
+    consumePress: (code) => pressed.delete(code),
+    consumeAttack: () => false,
+  };
+  // First try: Q succeeds (grants 34 energy), F fails because ultEnergy is 34 < 100
+  const res1 = freshPlayer.update(0.016, mockInput, 0, [], null);
+  assert.ok(res1.skillCast && res1.skillCast.damage === COMBAT.skillDamage);
+  assert.equal(res1.ultCast, null);
+  assert.equal(freshPlayer.ultEnergy, COMBAT.skillEnergyGain);
+  assert.ok(freshPlayer.skillCooldown > 0);
+
+  // Fill energy to 100 and cast F
+  freshPlayer.ultEnergy = COMBAT.ultMaxEnergy;
+  pressed.add('KeyF');
+  const res2 = freshPlayer.update(0.016, mockInput, 0, [], null);
+  assert.ok(res2.ultCast && res2.ultCast.damage === COMBAT.ultDamage);
+  assert.equal(freshPlayer.ultEnergy, 0);
+  assert.equal(freshPlayer.hp, 100, 'ultimate should heal +15 back to 100');
+});
+
+// 9. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));

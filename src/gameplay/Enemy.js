@@ -77,7 +77,7 @@ export class Enemy {
       if (dist > 0.01) this.rotY = Math.atan2(dx, dz);
       if (this.stateTimer <= 0) {
         // Lunge & check hit
-        if (dist <= strikeDist + 0.55 && Math.abs(player.y - this.y) < 1.8) {
+        if (dist <= strikeDist + 0.65 && Math.abs(player.y - this.y) < 1.8) {
           const nx = dist > 0.01 ? dx / dist : 0;
           const nz = dist > 0.01 ? dz / dist : 1;
           hitPlayer = { damage: this.isBoss ? 18 : 12, nx, nz };
@@ -129,12 +129,18 @@ export class Enemy {
     if (this.hitFlash > 0) {
       this.visual.cylMat.emissive.setHex(0xffffff);
       this.visual.cylMat.emissiveIntensity = 0.85;
+      if (this.visual.windupRingMat) this.visual.windupRingMat.opacity = 0;
+      this.visual.cyl.scale.set(1, 1, 1);
     } else if (this.state === 'windup') {
       this.visual.cylMat.emissive.setHex(0xf97316);
       this.visual.cylMat.emissiveIntensity = 0.75;
+      if (this.visual.windupRingMat) this.visual.windupRingMat.opacity = 0.75;
+      this.visual.cyl.scale.set(1.08, 0.9, 1.08);
     } else {
       this.visual.cylMat.emissive.setHex(0x000000);
       this.visual.cylMat.emissiveIntensity = 0;
+      if (this.visual.windupRingMat) this.visual.windupRingMat.opacity = 0;
+      this.visual.cyl.scale.set(1, 1, 1);
     }
 
     this.syncMesh();

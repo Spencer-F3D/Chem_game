@@ -24,6 +24,8 @@ export class OverlayUI {
       ['Space', t(lang, 'ctrlJump')],
       ['Shift', t(lang, 'ctrlDash')],
       ['LMB / J', t(lang, 'ctrlAttack')],
+      ['Q / K', t(lang, 'ctrlSkill')],
+      ['F', t(lang, 'ctrlUlt')],
       ['E', t(lang, 'ctrlInteract')],
       ['Mouse / RMB', t(lang, 'ctrlCamera')],
       ['R', t(lang, 'ctrlRestart')],

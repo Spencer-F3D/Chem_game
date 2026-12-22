@@ -28,6 +28,7 @@ export class WorldScene {
     this.scene.add(this.staticGroup, this.dynamicGroup, this.fxGroup);
 
     this.sparks = [];
+    this.shockwaves = [];
     this.barriers = new Map();
 
     window.addEventListener('resize', () => this.resize());
@@ -144,7 +145,38 @@ export class WorldScene {
     }
   }
 
+  spawnShockwave(x, y, z, maxRadius = 5, color = 0x38bdf8, duration = 0.42) {
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.65, 1.0, 36), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y, z);
+    this.fxGroup.add(mesh);
+    this.shockwaves.push({ mesh, mat, maxRadius, life: duration, maxLife: duration });
+  }
+
   updateFX(dt) {
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life -= dt;
+      if (sw.life <= 0) {
+        this.fxGroup.remove(sw.mesh);
+        sw.mesh.geometry.dispose();
+        sw.mat.dispose();
+        this.shockwaves.splice(i, 1);
+        continue;
+      }
+      const p = 1 - sw.life / sw.maxLife;
+      const scale = 0.5 + p * sw.maxRadius;
+      sw.mesh.scale.setScalar(scale);
+      sw.mat.opacity = (1 - p) * 0.85;
+    }
+
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const s = this.sparks[i];
       s.life -= dt;

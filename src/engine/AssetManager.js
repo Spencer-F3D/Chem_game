@@ -136,7 +136,23 @@ export class AssetManager {
     shadow.position.y = 0.02;
     root.add(shadow);
 
-    return { root, cyl, cylMat, height, radius };
+    // Attack windup telegraph ring
+    const windupRingMat = new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const windupRing = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 1.25, radius * 1.75, 24),
+      windupRingMat,
+    );
+    windupRing.rotation.x = -Math.PI / 2;
+    windupRing.position.y = 0.035;
+    root.add(windupRing);
+
+    return { root, cyl, cylMat, windupRingMat, height, radius };
   }
 
   // Interactable Gate / Chest / Lab Console

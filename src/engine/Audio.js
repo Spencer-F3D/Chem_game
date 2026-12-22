@@ -46,6 +46,15 @@ export class SoundFX {
     const base = [340, 410, 520][step % 3];
     this.tone(base, 0.09, 'triangle', 0.07, base * 0.48);
   }
+  skill() {
+    this.tone(260, 0.14, 'triangle', 0.08, 620);
+    setTimeout(() => this.tone(440, 0.18, 'sine', 0.07, 220), 40);
+  }
+  ultimate() {
+    this.tone(130, 0.28, 'sawtooth', 0.09, 65);
+    setTimeout(() => this.tone(523.25, 0.24, 'triangle', 0.08, 783.99), 50);
+    setTimeout(() => this.tone(659.25, 0.30, 'sine', 0.08, 1046.5), 110);
+  }
   hit(heavy = false) {
     this.tone(heavy ? 140 : 185, heavy ? 0.14 : 0.09, 'square', heavy ? 0.09 : 0.06, 65);
   }
