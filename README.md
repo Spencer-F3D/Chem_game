@@ -46,6 +46,8 @@ npm run verify     # 執行全部自動化檢查（資料、純英文化學、�
 
 請參閱 [`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md)，統一使用 **`.glb`（glTF 2.0 二進位）** 放置於 `public/assets/models/` 並更新 `manifest.json`，即可逐一替換主角方塊、紅色圓柱敵人與白盒網格地圖。
 
+- **本機 3D 建模子工作區**：`3D模型/` 為獨立的本機 3D 建模與預覽工作區（已由上層 `.gitignore` 忽略，並受 [`3D模型/AGENTS.md`](3D模型/AGENTS.md) 規範）；內含 `BOSS/`、`NPC/`、`地圖/`、`房子/`、`敵人/`、`角色/` 6 個分類目錄，各平行任務使用獨立 `git init` 倉庫，待驗收後再以明確路徑複製 `.glb` 匯入遊戲。
+
 ---
 
 ## 4. 目錄結構
@@ -53,7 +55,8 @@ npm run verify     # 執行全部自動化檢查（資料、純英文化學、�
 ```text
 index.html                  Vite 入口與 PC HUD / Modal 骨架
 vite.config.js              Vite 建置設定（輸出至 site/）
-public/assets/models/       未來 .glb 模型與 manifest.json
+public/assets/models/       未來 .glb 模型與 manifest.json（已匯入遊戲的資產）
+3D模型/                     本機獨立 3D 建模子工作區（已由 .gitignore 忽略）
 src/
   config/                   常數與 UI 外殼 i18n（constants.js, i18n.js）
   data/                     67 化合物/15 點叉圖/14 術語（chemistry.js）與關卡配置（stages.js）

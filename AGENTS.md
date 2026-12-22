@@ -13,6 +13,7 @@
 5. **驗證通過才提交**：每次修改原始碼後必須執行 `npm run build && npm run verify`，全數通過才允許 `git commit` 與 `git push`。
 6. **版本同步**：更新 `package.json` 的 `version` 時，須同步 `src/config/constants.js` 的 `APP_VERSION`、`index.html` 的 `<meta name="application-version">` 與標題版本標籤、`README.md` 及本文件。
 7. **禁止 `git add .`**：只明確 `git add` 實際修改的檔案。
+8. **`3D模型/` 子工作區隔離**：[`3D模型/AGENTS.md`](3D模型/AGENTS.md) 為 3D 建模補充規則（不取代本檔）。`3D模型/` 已加入上層 `.gitignore`，嚴禁改名／刪除其 6 個分類目錄（`BOSS/`、`NPC/`、`地圖/`、`房子/`、`敵人/`、`角色/`）或進入平行 `<session>` 獨立 Git 倉庫操作；嚴禁跨越 `3D模型/` 執行 `git add .`、`git add -A`、`git clean -fd` 或建立 submodule／gitlink。日後要將 3D 成果放進遊戲時，須先與使用者確認，再以明確路徑複製個別 `.glb` 至 `public/assets/models/`。
 
 ---
 
