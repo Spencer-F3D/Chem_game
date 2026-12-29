@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.3.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`CollisionGrid` 三角網格物理、主畫面全螢幕鎖鼠、3 道主路關卡封印牆與 6 座答題金色捷徑門）。
+> 本專案現行版本：**v2.3.1**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`CollisionGrid` 三角網格物理、主畫面全螢幕鎖鼠、3 道主路關卡封印牆與 6 座答題金色捷徑門）。
 > 舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 > 本文件為專案主操作手冊；若任務涉及 `3D模型/` 子工作區，須一併遵守 [`3D模型/AGENTS.md`](3D模型/AGENTS.md)。
 
