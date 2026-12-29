@@ -1,5 +1,5 @@
 import { COMBAT, PHYSICS } from '../config/constants.js';
-import { resolveActorVsMesh } from '../engine/CollisionGrid.js';
+import { resolveActorVsMesh, resolveActorVsSealWalls } from '../engine/CollisionGrid.js';
 import { clampToArena, resolveActorVsBoxes } from '../engine/Physics.js';
 
 export class Player {
@@ -66,7 +66,7 @@ export class Player {
     return true;
   }
 
-  update(dt, input, cameraYaw, colliders, audio, collisionGrid = null) {
+  update(dt, input, cameraYaw, colliders, audio, collisionGrid = null, sealWalls = null) {
     if (this.hurtIframes > 0) this.hurtIframes = Math.max(0, this.hurtIframes - dt);
     if (this.dashIframes > 0) this.dashIframes = Math.max(0, this.dashIframes - dt);
     if (this.ultIframes > 0) this.ultIframes = Math.max(0, this.ultIframes - dt);
@@ -190,6 +190,9 @@ export class Player {
       ? resolveActorVsMesh(this, collisionGrid, PHYSICS.playerRadius, PHYSICS.playerHeight, PHYSICS.stepHeight, wasGrounded)
       : resolveActorVsBoxes(this, colliders, PHYSICS.playerRadius, PHYSICS.playerHeight, 0.28);
     this.grounded = col.grounded;
+    if (sealWalls && sealWalls.length > 0) {
+      resolveActorVsSealWalls(this, sealWalls, PHYSICS.playerRadius, PHYSICS.playerHeight);
+    }
     if (!collisionGrid) {
       clampToArena(this, PHYSICS.arenaBounds, PHYSICS.playerRadius);
     }

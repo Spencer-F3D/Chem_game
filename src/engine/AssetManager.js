@@ -253,6 +253,36 @@ export class AssetManager {
     return { root, coreMat, ringMat };
   }
 
+  // Oriented energy seal wall for stage exits & gold shortcut portals
+  createSealWallVisual({ width = 5.0, height = 4.0, color = 0xf43f5e, opacity = 0.34 } = {}) {
+    const root = new THREE.Group();
+    const planeMat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), planeMat);
+    plane.position.y = height * 0.5;
+    root.add(plane);
+
+    const frameMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
+    const frame = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, 0.08)),
+      frameMat,
+    );
+    frame.position.y = height * 0.5;
+    root.add(frame);
+
+    const barMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.72 });
+    const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.14, 0.18), barMat);
+    bottomBar.position.y = 0.07;
+    root.add(bottomBar);
+
+    return { root, planeMat, frameMat, barMat };
+  }
+
   // Extract COL_* meshes as a spatial-grid triangle mesh collider (supports slopes & polygons)
   extractCollisionGridFromGLTF(sceneRoot) {
     const triangles = [];

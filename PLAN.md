@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.2.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.3.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -22,6 +22,10 @@
   - 匯入 `public/assets/models/world.glb`（源自 `3D模型/地圖/20261229-stage-map-b329` `v016`，`932,820 bytes`、`94` 組 `COL_*` 碰撞網格、包圍盒 `174.83 × 40.9 × 160.17 m`）並更新 `manifest.json`。
   - 新增純數學 `src/engine/CollisionGrid.js`（空間雜湊三角網格物理 + 5 射線防穿模鏡頭），`AssetManager.extractCollisionGridFromGLTF()`、`WorldScene.setWorldGLTF()` 與 `Player`/`Enemy`/`CameraRig`/`Input` 全面整合斜坡、多邊形、樓梯與 Pointer Lock 異常爆衝過濾。
   - 依 `map-spec.json` 佈署 CP0–CP4 檢查點、21 名敵人（3 關主線 + 沿途守衛 + Boss 聖殿）、門框/寶箱互動點、下落 `0.60s` 自然重生與沙盒模式專屬實驗台。
+- **Phase 2A.1（`v2.3.0`）— 關卡節奏封印牆、金色門答題解鎖與全螢幕鎖鼠**
+  - 主畫面改為單一「開始遊戲」按鈕（移除模式選擇，沙盒由通關結算進入），點擊立即要求全螢幕與鎖定滑鼠。
+  - 左上角版本徽章隨語言切換（`v2.3.0 · 3D MAP` / `v2.3.0 · 3D 立體地圖`），並對齊新地圖關卡名稱（下沉盆地／東北高台／Boss 聖殿）。
+  - 新增純數學定向能量封印牆（`resolveActorVsSealWalls`）：3 道主路關卡出口須先清光本關敵人並完成關卡題目／寶箱才解封；全部 6 座琥珀金捷徑門須答對專屬純英文分類題才能通行（其中 Stage 1/2 捷徑門須先清怪）。
 
 ---
 

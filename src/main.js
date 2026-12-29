@@ -47,6 +47,7 @@ class BondQuestApp {
 
     this.enemies = [];
     this.interactables = [];
+    this.sealWalls = [];
     this.hitstopTimer = 0;
 
     this._bindUI();
@@ -60,6 +61,7 @@ class BondQuestApp {
       state: this.state,
       player: this.player,
       enemies: () => this.enemies,
+      sealWalls: () => this.sealWalls.map((s) => ({ id: s.id, active: s.active, kind: s.kind })),
       camera: this.world.camera,
       worldLoaded: () => this.worldLoaded,
       collisionTriangles: () => (this.collisionGrid ? this.collisionGrid.triangleCount : 0),
@@ -108,7 +110,7 @@ class BondQuestApp {
       const sp = WORLD_MAP_LAYOUT.spawn;
       this.currentCheckpoint = WORLD_MAP_LAYOUT.checkpoints[0];
       this.visitedCheckpoints = new Set(['start']);
-      this.player.reset({ x: sp.x, y: sp.y, z: sp.z }, sp.yaw);
+      this.player.reset({ x: sp.x, y: sp.y, z: sp.z }, sp.yaw + Math.PI);
       this.cameraRig.reset(this.player, sp.yaw);
     } else if (sandbox) {
       this.player.reset({ x: 0, y: 0, z: -99 }, Math.PI);
@@ -140,12 +142,24 @@ class BondQuestApp {
 
     document.getElementById('btnStartTutorial').addEventListener('click', () => {
       this.audio.click();
+      // Immediately enter fullscreen & lock pointer within the user gesture callback
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        try {
+          const p = el.requestFullscreen();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch { /* ignore */ }
+      }
       this.startRun(false);
+      this.input.lockPointer();
     });
-    document.getElementById('btnStartSandbox').addEventListener('click', () => {
-      this.audio.click();
-      this.startRun(true);
-    });
+    const btnSandbox = document.getElementById('btnStartSandbox');
+    if (btnSandbox) {
+      btnSandbox.addEventListener('click', () => {
+        this.audio.click();
+        this.startRun(true);
+      });
+    }
 
     document.getElementById('btnRestartHud').addEventListener('click', () => this.startRun(this.state.isSandbox));
     document.getElementById('btnPauseRestart').addEventListener('click', () => this.startRun(this.state.isSandbox));
@@ -188,6 +202,7 @@ class BondQuestApp {
     this.world.dynamicGroup.clear();
     this.enemies = [];
     this.interactables = [];
+    this.sealWalls = [];
 
     if (this.worldLoaded) {
       WORLD_MAP_LAYOUT.enemies.forEach((ed) => {
@@ -207,6 +222,46 @@ class BondQuestApp {
           ...item,
           visual: vis,
           cleared: false,
+        });
+      });
+
+      // Stage main-path exit seal walls (locked until enemies defeated + quiz/chest cleared)
+      (WORLD_MAP_LAYOUT.stageSealWalls || []).forEach((sw) => {
+        const vis = this.assets.createSealWallVisual({
+          width: sw.width,
+          height: sw.height,
+          color: sw.color ?? 0xf43f5e,
+          opacity: 0.34,
+        });
+        vis.root.position.set(sw.x, sw.y, sw.z);
+        vis.root.rotation.y = Math.atan2(sw.nx, sw.nz);
+        const active = !this.state.isSandbox;
+        vis.root.visible = active;
+        this.world.dynamicGroup.add(vis.root);
+        this.sealWalls.push({ ...sw, kind: 'stage_seal', active, visual: vis });
+      });
+
+      // All 6 amber-gold shortcut portals (require answering a pure-English classification question)
+      (WORLD_MAP_LAYOUT.goldPortalGates || []).forEach((gp) => {
+        const vis = this.assets.createSealWallVisual({
+          width: gp.width,
+          height: gp.height,
+          color: 0xf59e0b,
+          opacity: 0.32,
+        });
+        vis.root.position.set(gp.x, gp.y, gp.z);
+        vis.root.rotation.y = Math.atan2(gp.nx, gp.nz);
+        const active = !this.state.isSandbox;
+        vis.root.visible = active;
+        this.world.dynamicGroup.add(vis.root);
+
+        const wallEntry = { ...gp, kind: 'gold_seal', active, visual: vis };
+        this.sealWalls.push(wallEntry);
+        this.interactables.push({
+          ...gp,
+          stageIndex: gp.requiredStageIndex ?? -1,
+          wallEntry,
+          cleared: !active,
         });
       });
 
@@ -368,7 +423,8 @@ class BondQuestApp {
 
     if (!this._isInteractableUnlocked(item)) {
       this.audio.wrong();
-      this.hud.showBanner(t(this.state.lang, 'lockedGateHint'), 1.8);
+      const hintKey = item.kind === 'gold_portal' ? 'lockedPortalEnemies' : 'lockedGateHint';
+      this.hud.showBanner(t(this.state.lang, hintKey), 2.0);
       return;
     }
 
@@ -394,7 +450,18 @@ class BondQuestApp {
         onComplete: () => {
           this.state.mode = 'playing';
           this.input.setGameplayActive(true);
-          if (!this.state.isSandbox && !item.cleared) {
+          if (item.kind === 'gold_portal') {
+            if (!item.cleared) {
+              item.cleared = true;
+              if (item.wallEntry) {
+                item.wallEntry.active = false;
+                if (item.wallEntry.visual) item.wallEntry.visual.root.visible = false;
+              }
+              this.audio.stageClear();
+              this.world.spawnBurst(item.x, item.y + 1.8, item.z, 0xfbbf24, 18);
+              this.hud.showBanner(t(this.state.lang, 'bannerPortalOpen'), 2.0);
+            }
+          } else if (!this.state.isSandbox && !item.cleared) {
             item.cleared = true;
             this._onTutorialItemCleared(item.stageIndex);
           }
@@ -444,16 +511,35 @@ class BondQuestApp {
     this._updateInteractableVisuals();
 
     if (stageIdx < 2) {
-      const st = STAGES[stageIdx];
-      this.world.setBarrierActive(st.barrierId, false);
+      if (this.worldLoaded) {
+        this.sealWalls
+          .filter((s) => s.kind === 'stage_seal' && s.stageIndex === stageIdx)
+          .forEach((s) => {
+            s.active = false;
+            if (s.visual) s.visual.root.visible = false;
+            this.world.spawnBurst(s.x, s.y + 2.0, s.z, 0x38bdf8, 22);
+          });
+      } else {
+        const st = STAGES[stageIdx];
+        this.world.setBarrierActive(st.barrierId, false);
+      }
       this.state.stageIndex = stageIdx + 1;
       this.hud.showBanner(`${t(this.state.lang, 'bannerStageClear')} · ${t(this.state.lang, 'bannerBarrierDown')}`);
     } else {
       // Stage 3 requires BOTH Gate 3 and Reward Chest
       const s3Done = this.interactables
-        .filter((x) => x.stageIndex === 2)
+        .filter((x) => x.stageIndex === 2 && x.kind !== 'gold_portal')
         .every((x) => x.cleared);
       if (s3Done) {
+        if (this.worldLoaded) {
+          this.sealWalls
+            .filter((s) => s.kind === 'stage_seal' && s.stageIndex === 2)
+            .forEach((s) => {
+              s.active = false;
+              if (s.visual) s.visual.root.visible = false;
+              this.world.spawnBurst(s.x, s.y + 2.0, s.z, 0x22c55e, 24);
+            });
+        }
         this.state.sandboxUnlocked = true;
         this.state.save();
         this.state.mode = 'victory';
@@ -545,6 +631,7 @@ class BondQuestApp {
       this.allColliders,
       this.audio,
       this.collisionGrid,
+      this.sealWalls,
     );
 
     // Checkpoints & natural fall respawn (world.glb)
@@ -668,14 +755,15 @@ class BondQuestApp {
     }
     this.player.syncMesh();
 
-    // Find nearest interactable (respecting vertical layer height)
+    // Find nearest interactable (respecting vertical layer height & wider radius for gold portals)
     let nearest = null;
-    let bestDist = 3.4;
+    let bestDist = 4.2;
     for (const item of this.interactables) {
-      if (item.cleared && !this.state.isSandbox) continue;
+      if (item.cleared && (!this.state.isSandbox || item.kind === 'gold_portal')) continue;
       if (Math.abs((item.y ?? 0) - this.player.y) > 3.5) continue;
+      const maxRange = item.kind === 'gold_portal' ? 4.2 : 3.4;
       const d = Math.hypot(item.x - this.player.x, item.z - this.player.z);
-      if (d < bestDist) {
+      if (d <= maxRange && d < bestDist) {
         bestDist = d;
         nearest = item;
       }
@@ -728,7 +816,8 @@ class BondQuestApp {
       const unlocked = this._isInteractableUnlocked(nearest);
       const lbl = lang === 'zh' ? nearest.labelZh : nearest.labelEn;
       if (!unlocked) {
-        interactText = `${lbl} — ${t(lang, 'lockedGateHint')}`;
+        const hintKey = nearest.kind === 'gold_portal' ? 'lockedPortalEnemies' : 'lockedGateHint';
+        interactText = `${lbl} — ${t(lang, hintKey)}`;
         interactLocked = true;
       } else {
         interactText = `${t(lang, 'promptPrefix')} ${lbl}`;

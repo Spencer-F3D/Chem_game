@@ -100,6 +100,15 @@ export class InputManager {
     }
   }
 
+  lockPointer() {
+    if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
+      try {
+        const p = this.canvas.requestPointerLock();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch { /* ignore */ }
+    }
+  }
+
   unlockPointer() {
     if (document.pointerLockElement === this.canvas && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch { /* ignore */ }

@@ -255,6 +255,40 @@ export function resolveActorVsMesh(actor, grid, radius = 0.55, height = 1.65, st
   return { grounded, groundY: grounded ? bestGroundY : -Infinity };
 }
 
+// Oriented energy-seal barrier solver (zero-conflict sliding pushback for stage exits & gold portals).
+export function resolveActorVsSealWalls(actor, seals, radius = 0.55, height = 1.65) {
+  let blocked = false;
+  for (let i = 0; i < seals.length; i++) {
+    const s = seals[i];
+    if (!s.active) continue;
+    const minY = s.y ?? 0;
+    const maxY = minY + (s.height ?? 4.2);
+    if (actor.y + height <= minY + 0.05 || actor.y >= maxY - 0.05) continue;
+
+    // Wall normal (nx, nz) and tangent (tx, tz)
+    const nx = s.nx;
+    const nz = s.nz;
+    const tx = -nz;
+    const tz = nx;
+    const halfW = (s.width ?? 5.0) * 0.5;
+    const halfT = (s.thickness ?? 0.35) * 0.5 + radius;
+
+    const dx = actor.x - s.x;
+    const dz = actor.z - s.z;
+    const localT = dx * tx + dz * tz;
+    const localN = dx * nx + dz * nz;
+
+    if (Math.abs(localT) <= halfW + radius * 0.6 && Math.abs(localN) < halfT) {
+      const sign = localN >= 0 ? 1 : -1;
+      const push = halfT - Math.abs(localN);
+      actor.x += nx * sign * push;
+      actor.z += nz * sign * push;
+      blocked = true;
+    }
+  }
+  return blocked;
+}
+
 export function findShadowHeight(x, y, z, grid) {
   const cand = new Set();
   collectFromCells(grid.floorCells, x - 0.5, x + 0.5, z - 0.5, z + 0.5, cand);

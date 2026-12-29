@@ -14,8 +14,11 @@ export class OverlayUI {
   applyLang(lang, muted) {
     document.getElementById('titleHeading').textContent = t(lang, 'gameTitle');
     document.getElementById('titleSub').textContent = t(lang, 'gameSubtitle');
+    const vPill = document.getElementById('versionPill');
+    if (vPill) vPill.textContent = t(lang, 'versionBadge');
     document.getElementById('btnStartTutorial').textContent = t(lang, 'startTutorial');
-    document.getElementById('btnStartSandbox').textContent = t(lang, 'openSandbox');
+    const sbBtn = document.getElementById('btnStartSandbox');
+    if (sbBtn) sbBtn.textContent = t(lang, 'openSandbox');
     document.getElementById('btnLangTitle').textContent = lang === 'en' ? 'EN → 繁中' : '繁中 → EN';
     document.getElementById('lblControlsTitle').textContent = t(lang, 'controlsTitle');
 
