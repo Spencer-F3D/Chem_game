@@ -3,8 +3,14 @@
 > 3D 化學鍵學習動作冒險遊戲（Vite + Three.js）。目前為 **白盒基礎版本（Whitebox）**，已完成移動、跳躍、衝刺、普攻三段連擊、技能（`Q`/`K`）、大招（`F`）、敵人傷害與攻擊預警、碰撞、鏡頭、計分、重開、3 關新手教程與大世界沙盒（含全部 67 化合物分類題與 15 個互動點叉圖）。
 
 - **正式線上網址**：https://Spencer-F3D.github.io/Chem_game/
-- **GitHub Repository**：https://github.com/Spencer-F3D/Chem_game （分支 `main`；舊版 v1 已保存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag）
-- **目前版本**：**v2.1.0**
+- **GitHub Repository**：https://github.com/Spencer-F3D/Chem_game （分支 `main`；舊版 v1 已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag）
+- **目前版本**：**v2.1.0**（以 [`package.json`](package.json) 為準）
+- **關鍵文件**：
+  - AI 代理操作守則：[`AGENTS.md`](AGENTS.md)
+  - 開發路線圖與現況：[`PLAN.md`](PLAN.md)
+  - 開新對話萬用提示詞：[`docs/New-Chat-Prompt.md`](docs/New-Chat-Prompt.md)
+  - 3D 模型匯入規格（`.glb`）：[`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md)
+  - 專題功能與評分規格：[`docs/BondRealm_Game_Requirements.md`](docs/BondRealm_Game_Requirements.md)
 
 ---
 
@@ -14,7 +20,7 @@
 npm install
 npm run dev        # 本機開發伺服器
 npm run build      # Vite 建置輸出至 site/ 並寫入 site/version.json
-npm run verify     # 執行全部自動化檢查（資料、純英文化學、點叉圖、物理、i18n、版本同步）
+npm run verify     # 執行全部自動化檢查（資料、純英文化學、點叉圖、物理、戰鬥、i18n、版本同步）
 ```
 
 ---
@@ -34,6 +40,8 @@ npm run verify     # 執行全部自動化檢查（資料、純英文化學、�
 - **雙語分層原則**：
   - **介面外殼（HUD、按鈕、主畫面、結算）**：支援 `[EN / 繁中]` 即時切換，方便測試與操作。
   - **化學內容（所有分類題目、選項、迷思錯因解析、點叉圖回饋）**：**嚴格維持純英文**，不受介面語言切換影響。
+- **化學資料規模**（[`src/data/chemistry.js`](src/data/chemistry.js)）：
+  - **67 種化合物**（23 離子 / 27 共價 / 17 金屬）、**15 個互動點叉圖**、**14 個術語**、**17 則迷思陷阱**。
 - **關卡進程**：
   - **Stage 1（離子平原）**：擊敗 2 隻紅色圓柱敵人 → 開啟第 1 關門 → 完成 `NaCl` 純英文多步驟化學分類題。
   - **Stage 2（共價階梯）**：跳躍平台＋擊敗 3 隻敵人 → 開啟第 2 關門 → 完成 `H₂O` 互動點叉圖。
@@ -55,7 +63,9 @@ npm run verify     # 執行全部自動化檢查（資料、純英文化學、�
 ```text
 index.html                  Vite 入口與 PC HUD / Modal 骨架
 vite.config.js              Vite 建置設定（輸出至 site/）
-public/assets/models/       未來 .glb 模型與 manifest.json（已匯入遊戲的資產）
+AGENTS.md                   AI 代理操作守則與新對話接手 SOP
+PLAN.md                     開發里程碑與後續路線圖
+public/assets/models/       已匯入遊戲的 .glb 模型與 manifest.json
 3D模型/                     本機獨立 3D 建模子工作區（已由 .gitignore 忽略）
 src/
   config/                   常數與 UI 外殼 i18n（constants.js, i18n.js）
@@ -70,5 +80,7 @@ scripts/
   verify.mjs                自動化驗證守門
 docs/
   Asset-Pipeline.md         3D .glb 資產匯入規格
+  New-Chat-Prompt.md        開新對話用萬用提示詞（長期有效）
   BondRealm_Game_Requirements.md  專題需求規格書
+  Cleanup-Notes-2026-12-18.md     v1 清理與化學價數留存備忘
 ```

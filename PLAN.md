@@ -1,11 +1,34 @@
-# Bond Quest V2 (`v2.0.0`) — 實作計畫
+# Bond Quest V2 — 開發路線圖與進度紀錄
 
-## 目標
-於 `C:\Users\user\Desktop\bond-quest_V2` 重建 3D 化學鍵學習遊戲「鍵界 Bond Quest V2」，沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 發佈管線，舊版 `v0.2.1` 已保存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.1.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
-## 里程碑
-1. **專案初始化**：Vite + Three.js (`GLTFLoader`)、抽取 67 化合物與 15 點叉圖資料至 `src/data/chemistry.js`。
-2. **3D 白盒與物理引擎**：方塊主角、網格地面、跳躍平台、紅色圓柱敵人（含 Boss）、能量屏障、碰撞分離與鏡頭避障。
-3. **動作手感與核心循環**：Pointer Lock 第三人稱鏡頭（右鍵拖曳備援）、Coyote Time / Jump Buffer、Dash 無敵幀、3 段近戰連擊、計分與一鍵重開。
-4. **雙軌化學關卡與雙語 UI**：3 關新手教程（離子分類 → 共價點叉圖 → 金屬分類＋Boss 寶箱）→ 開放世界沙盒（67 題分類控制台＋15 題點叉圖控制台＋重生訓練怪）；UI 外殼支援 EN / 繁中切換，所有化學題目與錯因解析維持純英文。
-5. **自動化驗證與瀏覽器 QA**：`npm run build` + `npm run verify` + 無頭瀏覽器截圖檢查 → 推送 `origin/main` 並確認 GitHub Pages 上線。
+---
+
+## 已完成里程碑
+
+- **Phase 1（`v2.0.0`）— 3D 白盒骨架與純英文化學引擎**
+  - Vite + Three.js (`GLTFLoader`) 模組化架構與 GitHub Actions Pages CI（輸出至 `site/`）。
+  - 完整遷移 67 化合物（23 離子 / 27 共價 / 17 金屬）、15 點叉圖、14 術語與 17 則迷思陷阱至 `src/data/chemistry.js`。
+  - 白盒 3D 場景（方塊主角、網格地面、跳躍平台、紅色圓柱敵人與 Boss、能量屏障、碰撞分離與鏡頭避障）。
+  - 3 關新手教程（離子分類 `NaCl` → 共價點叉圖 `H₂O` → 金屬分類 `Fe` ＋ 獎勵寶箱 `NaCl` 點叉圖）＋ 開放大世界沙盒。
+  - 雙語外殼（EN / 繁中切換）＋ 嚴格純英文化學內容守門（`scripts/verify.mjs`）。
+- **Phase 1.5（`v2.1.0`）— 戰鬥完整性修復與技能系統**
+  - 修復 `Player.isInvulnerable()` 常駐無敵 Bug，補上受傷紅色邊緣閃爍、擊退、敵人蓄力預警環與頭頂血條。
+  - 新增完整三層戰鬥組：普攻三段連擊（`LMB`/`J`）、技能「鍵能衝擊」（`Q`/`K`）、大招「晶格爆發」（`F`）與右下角 3 格技能欄。
+- **工作區邊界整理**
+  - 上層 `.gitignore` 忽略 `3D模型/`，完成與 [`3D模型/AGENTS.md`](3D模型/AGENTS.md) 隔離協作規則對齊。
+
+---
+
+## 後續規劃（待使用者指定順序）
+
+1. **Phase 2 — 正式 3D 資產掛載（`.glb`）**
+   - 依 [`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md) 將使用者於 `3D模型/` 驗收後的 `.glb`（主角、一般敵人、Boss、地圖、NPC、房子）逐一複製至 `public/assets/models/`。
+   - 在 `main.js` / `AssetManager.js` 實作 `manifest.json` 非同步模型替換、`AnimationMixer` 動作切換與 `COL_*` 地圖碰撞盒接管。
+2. **Phase 3 — 大世界自由探索玩法深化**
+   - 開放世界區域分區（離子平原／共價森林／金屬山脈／晶體洞窟）、自由選擇挑戰 NPC 問答或討伐野外怪物。
+   - 打敗 Boss 後解鎖專屬寶箱（需答對化學題／點叉圖才可開啟獲得獎勵）。
+   - 進度圖鑑、錯題複習佇列、術語表與通關學習報告（對應 F4E 專題評分量表 R1–R5）。
+3. **Phase 4 — 體驗打磨與發佈驗收**
+   - 音效、光照、效能降級選項、多解析度實機瀏覽器 QA 與最終提交包整理。
