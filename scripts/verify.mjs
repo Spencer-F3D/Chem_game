@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { APP_VERSION, COMBAT } from '../src/config/constants.js';
 import { UI_STRINGS } from '../src/config/i18n.js';
 import { COMPOUNDS, DOTCROSS, GIANT_IDS, GLOSSARY } from '../src/data/chemistry.js';
+import { WORLD_MAP_LAYOUT } from '../src/data/stages.js';
+import { buildCollisionGrid, makeTriangle, resolveActorVsMesh, resolveCameraAntiClip } from '../src/engine/CollisionGrid.js';
 import { clampToArena, raycastCameraDistance, resolveActorVsBoxes, resolveCircleVsCircle } from '../src/engine/Physics.js';
 import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
 import { Enemy } from '../src/gameplay/Enemy.js';
@@ -225,7 +227,46 @@ test('combat: player takes enemy damage when not dashing, i-frames, skill & ult 
   assert.equal(freshPlayer.hp, 100, 'ultimate should heal +15 back to 100');
 });
 
-// 9. Version sync check
+// 9. Imported world.glb & CollisionGrid tests
+test('world map asset: world.glb (glTF header), manifest.json, and CollisionGrid slope/camera math', () => {
+  const worldPath = path.join(ROOT, 'site', 'assets', 'models', 'world.glb');
+  assert.ok(existsSync(worldPath), 'site/assets/models/world.glb missing');
+  const buf = readFileSync(worldPath);
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'glTF', 'world.glb must start with glTF magic header');
+  assert.ok(buf.length > 100000, 'world.glb unexpectedly small');
+
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'site', 'assets', 'models', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.world, './assets/models/world.glb');
+
+  // Verify triangle-mesh slope grounding & anti-clip camera math
+  const slopeTris = [
+    makeTriangle(-4, 0, 0, 4, 0, 0, 4, 2, -6),
+    makeTriangle(-4, 0, 0, 4, 2, -6, -4, 2, -6),
+    // Back wall to test camera anti-clip
+    makeTriangle(-4, 0, -6, 4, 0, -6, 4, 6, -6),
+    makeTriangle(-4, 0, -6, 4, 6, -6, -4, 6, -6),
+  ].filter(Boolean);
+  const grid = buildCollisionGrid(slopeTris);
+  const walker = { x: 0, y: 1.05, z: -3, vy: -1 };
+  const col = resolveActorVsMesh(walker, grid, 0.55, 1.65, 0.48, true);
+  assert.equal(col.grounded, true, 'walker should ground on slope triangle');
+  // RIM_OFFSETS samples up to z - 0.40 (uphill), so max height at z=-3 is 3.4/3 ≈ 1.1333
+  assert.ok(Math.abs(walker.y - 3.4 / 3) < 0.02, `expected uphill rim slope height ~1.133 at z=-3, got ${walker.y}`);
+
+  const cam = resolveCameraAntiClip({ x: 0, y: 2, z: -2 }, { x: 0, y: 2, z: -10 }, grid);
+  assert.equal(cam.clipped, true, 'camera ray should clip against wall triangle');
+  assert.ok(cam.z > -6.0, `camera should stop in front of wall z=-6, got ${cam.z}`);
+
+  // World map layout sanity
+  assert.ok(WORLD_MAP_LAYOUT.checkpoints.length >= 4);
+  assert.equal(WORLD_MAP_LAYOUT.enemies.length, 21);
+  assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-1'));
+  assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-2'));
+  assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-3'));
+  assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'chest-3'));
+});
+
+// 10. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));

@@ -2,5 +2,5 @@
   "player": null,
   "enemy": null,
   "boss": null,
-  "world": null
+  "world": "./assets/models/world.glb"
 }

@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.1.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.2.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -18,14 +18,17 @@
   - 新增完整三層戰鬥組：普攻三段連擊（`LMB`/`J`）、技能「鍵能衝擊」（`Q`/`K`）、大招「晶格爆發」（`F`）與右下角 3 格技能欄。
 - **工作區邊界整理**
   - 上層 `.gitignore` 忽略 `3D模型/`，完成與 [`3D模型/AGENTS.md`](3D模型/AGENTS.md) 隔離協作規則對齊。
+- **Phase 2A（`v2.2.0`）— 正式 3D 關卡地圖掛載（`world.glb`）**
+  - 匯入 `public/assets/models/world.glb`（源自 `3D模型/地圖/20261229-stage-map-b329` `v016`，`932,820 bytes`、`94` 組 `COL_*` 碰撞網格、包圍盒 `174.83 × 40.9 × 160.17 m`）並更新 `manifest.json`。
+  - 新增純數學 `src/engine/CollisionGrid.js`（空間雜湊三角網格物理 + 5 射線防穿模鏡頭），`AssetManager.extractCollisionGridFromGLTF()`、`WorldScene.setWorldGLTF()` 與 `Player`/`Enemy`/`CameraRig`/`Input` 全面整合斜坡、多邊形、樓梯與 Pointer Lock 異常爆衝過濾。
+  - 依 `map-spec.json` 佈署 CP0–CP4 檢查點、21 名敵人（3 關主線 + 沿途守衛 + Boss 聖殿）、門框/寶箱互動點、下落 `0.60s` 自然重生與沙盒模式專屬實驗台。
 
 ---
 
 ## 後續規劃（待使用者指定順序）
 
-1. **Phase 2 — 正式 3D 資產掛載（`.glb`）**
-   - 依 [`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md) 將使用者於 `3D模型/` 驗收後的 `.glb`（主角、一般敵人、Boss、地圖、NPC、房子）逐一複製至 `public/assets/models/`。
-   - 在 `main.js` / `AssetManager.js` 實作 `manifest.json` 非同步模型替換、`AnimationMixer` 動作切換與 `COL_*` 地圖碰撞盒接管。
+1. **Phase 2B — 正式 3D 角色與建築資產掛載（`.glb`）**
+   - 依 [`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md) 將使用者於 `3D模型/` 驗收後的 `player.glb`、`enemy.glb`、`boss.glb`、NPC、房子逐一複製至 `public/assets/models/`，並接上 `AnimationMixer` 動作切換。
 2. **Phase 3 — 大世界自由探索玩法深化**
    - 開放世界區域分區（離子平原／共價森林／金屬山脈／晶體洞窟）、自由選擇挑戰 NPC 問答或討伐野外怪物。
    - 打敗 Boss 後解鎖專屬寶箱（需答對化學題／點叉圖才可開啟獲得獎勵）。

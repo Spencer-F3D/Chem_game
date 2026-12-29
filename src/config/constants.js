@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
 export const PHYSICS = {
   gravity: -32,
@@ -14,9 +14,11 @@ export const PHYSICS = {
   dashDuration: 0.18,
   dashCooldown: 1.1,
   dashIframes: 0.25,
-  stepHeight: 0.28,
+  stepHeight: 0.48,
   playerRadius: 0.55,
   playerHeight: 1.65,
+  maxFallTime: 0.6,
+  fallThreshold: -20,
   arenaBounds: {
     minX: -28,
     maxX: 28,

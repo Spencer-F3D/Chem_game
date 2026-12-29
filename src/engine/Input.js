@@ -9,6 +9,7 @@ export class InputManager {
     this.attackQueued = false;
     this.rightDragging = false;
     this.pointerLocked = false;
+    this.pointerLockSkipFrames = 0;
     this.gameplayActive = false;
 
     this._bind();
@@ -16,6 +17,7 @@ export class InputManager {
 
   _bind() {
     window.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (!this.keys.has(e.code)) {
         this.justPressed.add(e.code);
       }
@@ -31,11 +33,23 @@ export class InputManager {
 
     window.addEventListener('blur', () => {
       this.keys.clear();
+      this.justPressed.clear();
       this.rightDragging = false;
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys.clear();
+        this.justPressed.clear();
+        this.rightDragging = false;
+      }
     });
 
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === this.canvas;
+      if (this.pointerLocked) {
+        this.pointerLockSkipFrames = 2;
+      }
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
@@ -59,8 +73,13 @@ export class InputManager {
     window.addEventListener('mousemove', (e) => {
       if (!this.gameplayActive) return;
       if (this.pointerLocked || this.rightDragging) {
-        this.mouseDeltaX += e.movementX || 0;
-        this.mouseDeltaY += e.movementY || 0;
+        const dx = e.movementX || 0;
+        const dy = e.movementY || 0;
+        // Guard against high-DPI Chromium/Windows pointer lock spikes
+        if (this.pointerLocked && this.pointerLockSkipFrames > 0) return;
+        if (Math.abs(dx) > 240 || Math.abs(dy) > 240) return;
+        this.mouseDeltaX += Math.max(-120, Math.min(120, dx));
+        this.mouseDeltaY += Math.max(-120, Math.min(120, dy));
       }
     });
 
@@ -117,5 +136,6 @@ export class InputManager {
 
   endFrame() {
     this.justPressed.clear();
+    if (this.pointerLockSkipFrames > 0) this.pointerLockSkipFrames--;
   }
 }

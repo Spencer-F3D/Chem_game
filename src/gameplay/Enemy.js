@@ -1,4 +1,5 @@
 import { COMBAT, PHYSICS } from '../config/constants.js';
+import { resolveActorVsMesh } from '../engine/CollisionGrid.js';
 import { clampToArena, resolveActorVsBoxes } from '../engine/Physics.js';
 
 export class Enemy {
@@ -11,14 +12,18 @@ export class Enemy {
     this.height = visual.height;
 
     this.spawnX = def.x;
+    this.spawnY = def.y ?? 0;
     this.spawnZ = def.z;
     this.x = def.x;
-    this.y = 0;
+    this.y = def.y ?? 0;
     this.z = def.z;
     this.vx = 0;
     this.vy = 0;
     this.vz = 0;
     this.rotY = 0;
+    this.grounded = true;
+    this.arenaCenter = def.arenaCenter || null;
+    this.arenaRadius = def.arenaRadius || 0;
 
     this.maxHp = def.hp || (this.isBoss ? 180 : 70);
     this.hp = this.maxHp;
@@ -51,15 +56,17 @@ export class Enemy {
     return false;
   }
 
-  update(dt, player, colliders) {
+  update(dt, player, colliders, collisionGrid = null) {
     if (!this.alive) return null;
 
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
 
     const dx = player.x - this.x;
+    const dy = player.y - this.y;
     const dz = player.z - this.z;
     const dist = Math.hypot(dx, dz);
+    const sameLayer = Math.abs(dy) < 4.5;
     const aggro = this.isBoss ? 22 : 16;
     const strikeDist = this.isBoss ? 2.6 : 1.95;
 
@@ -77,7 +84,7 @@ export class Enemy {
       if (dist > 0.01) this.rotY = Math.atan2(dx, dz);
       if (this.stateTimer <= 0) {
         // Lunge & check hit
-        if (dist <= strikeDist + 0.65 && Math.abs(player.y - this.y) < 1.8) {
+        if (dist <= strikeDist + 0.65 && Math.abs(dy) < 1.8) {
           const nx = dist > 0.01 ? dx / dist : 0;
           const nz = dist > 0.01 ? dz / dist : 1;
           hitPlayer = { damage: this.isBoss ? 18 : 12, nx, nz };
@@ -88,7 +95,7 @@ export class Enemy {
         this.stateTimer = this.isBoss ? 0.65 : 0.75;
         this.attackCooldown = this.isBoss ? 0.9 : 1.1;
       }
-    } else if (dist < aggro) {
+    } else if (dist < aggro && sameLayer) {
       this.state = 'chase';
       if (dist > 0.01) this.rotY = Math.atan2(dx, dz);
       if (dist <= strikeDist && this.attackCooldown <= 0) {
@@ -122,8 +129,31 @@ export class Enemy {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.z += this.vz * dt;
-    resolveActorVsBoxes(this, colliders, this.radius, this.height, PHYSICS.stepHeight);
-    clampToArena(this, PHYSICS.arenaBounds, this.radius);
+    if (collisionGrid) {
+      const col = resolveActorVsMesh(this, collisionGrid, this.radius, this.height, PHYSICS.stepHeight, this.grounded);
+      this.grounded = col.grounded;
+      // Keep enemies leashed within their own platform so they don't walk off cliffs
+      if (this.arenaCenter && this.arenaRadius > 0) {
+        const cx = this.x - this.arenaCenter[0];
+        const cz = this.z - this.arenaCenter[1];
+        const cDist = Math.hypot(cx, cz);
+        if (cDist > this.arenaRadius) {
+          this.x = this.arenaCenter[0] + (cx / cDist) * this.arenaRadius;
+          this.z = this.arenaCenter[1] + (cz / cDist) * this.arenaRadius;
+        }
+      }
+      if (this.y < this.spawnY - 6) {
+        this.x = this.spawnX;
+        this.y = this.spawnY + 0.5;
+        this.z = this.spawnZ;
+        this.vx = 0;
+        this.vy = 0;
+        this.vz = 0;
+      }
+    } else {
+      resolveActorVsBoxes(this, colliders, this.radius, this.height, 0.28);
+      clampToArena(this, PHYSICS.arenaBounds, this.radius);
+    }
 
     // Visual material states: hit flash > windup telegraph > normal
     if (this.hitFlash > 0) {

@@ -15,17 +15,18 @@ export class WorldScene {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b1220);
-    this.scene.fog = new THREE.FogExp2(0x0b1220, 0.011);
+    this.scene.fog = new THREE.FogExp2(0x0b1220, 0.0042);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 220);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 450);
 
     this._setupLights();
     this._setupFloor();
 
+    this.worldModelGroup = new THREE.Group();
     this.staticGroup = new THREE.Group();
     this.dynamicGroup = new THREE.Group();
     this.fxGroup = new THREE.Group();
-    this.scene.add(this.staticGroup, this.dynamicGroup, this.fxGroup);
+    this.scene.add(this.worldModelGroup, this.staticGroup, this.dynamicGroup, this.fxGroup);
 
     this.sparks = [];
     this.shockwaves = [];
@@ -35,29 +36,30 @@ export class WorldScene {
   }
 
   _setupLights() {
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95);
     this.scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(0xffffff, 1.15);
-    dir.position.set(22, 36, 18);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.25);
+    dir.position.set(55, 92, 48);
     dir.castShadow = true;
     dir.shadow.mapSize.set(2048, 2048);
-    dir.shadow.camera.near = 2;
-    dir.shadow.camera.far = 140;
-    dir.shadow.camera.left = -45;
-    dir.shadow.camera.right = 45;
-    dir.shadow.camera.top = 60;
-    dir.shadow.camera.bottom = -80;
-    dir.shadow.bias = -0.0005;
+    dir.shadow.camera.near = 5;
+    dir.shadow.camera.far = 280;
+    dir.shadow.camera.left = -110;
+    dir.shadow.camera.right = 110;
+    dir.shadow.camera.top = 110;
+    dir.shadow.camera.bottom = -110;
+    dir.shadow.bias = -0.0006;
     this.scene.add(dir);
 
-    const rim = new THREE.DirectionalLight(0x38bdf8, 0.35);
-    rim.position.set(-20, 14, -40);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.42);
+    rim.position.set(-70, 42, -65);
     this.scene.add(rim);
   }
 
   _setupFloor() {
-    // Matte dark floor plane
+    // Matte dark floor plane (hidden when world.glb is active)
+    this.whiteboxFloorGroup = new THREE.Group();
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(160, 220),
       new THREE.MeshStandardMaterial({ color: 0x111a2c, roughness: 0.92, metalness: 0.05 }),
@@ -65,12 +67,42 @@ export class WorldScene {
     plane.rotation.x = -Math.PI / 2;
     plane.position.set(0, 0, -52);
     plane.receiveShadow = true;
-    this.scene.add(plane);
+    this.whiteboxFloorGroup.add(plane);
 
     // Crisp 2m grid
     const grid = new THREE.GridHelper(160, 80, 0x334155, 0x1e293b);
     grid.position.set(0, 0.015, -52);
-    this.scene.add(grid);
+    this.whiteboxFloorGroup.add(grid);
+    this.scene.add(this.whiteboxFloorGroup);
+  }
+
+  setWorldGLTF(gltfScene) {
+    this.worldModelGroup.clear();
+    this.staticGroup.clear();
+    if (this.whiteboxFloorGroup) this.whiteboxFloorGroup.visible = false;
+
+    this.scene.background = new THREE.Color(0x0d1526);
+    this.scene.fog = new THREE.FogExp2(0x0d1526, 0.0028);
+
+    gltfScene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (obj.name.startsWith('COL_')) {
+        obj.visible = false;
+        return;
+      }
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (m.map) {
+            m.map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+          }
+        });
+      }
+    });
+
+    this.worldModelGroup.add(gltfScene);
   }
 
   buildWhiteboxGeometry(blocks, barrierDefs) {

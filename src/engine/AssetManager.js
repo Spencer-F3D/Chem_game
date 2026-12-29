@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildCollisionGrid, makeTriangle } from './CollisionGrid.js';
 
 export class AssetManager {
   constructor() {
@@ -252,7 +253,44 @@ export class AssetManager {
     return { root, coreMat, ringMat };
   }
 
-  // Extract COL_* meshes from a future imported world.glb
+  // Extract COL_* meshes as a spatial-grid triangle mesh collider (supports slopes & polygons)
+  extractCollisionGridFromGLTF(sceneRoot) {
+    const triangles = [];
+    const va = new THREE.Vector3();
+    const vb = new THREE.Vector3();
+    const vc = new THREE.Vector3();
+    let meshCount = 0;
+
+    sceneRoot.updateMatrixWorld(true);
+    sceneRoot.traverse((obj) => {
+      if (!obj.isMesh || !obj.name.startsWith('COL_')) return;
+      obj.visible = false;
+      meshCount++;
+      const geo = obj.geometry;
+      const pos = geo?.attributes?.position;
+      if (!pos) return;
+      const idx = geo.index;
+      const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+      for (let i = 0; i < triCount; i++) {
+        const i0 = idx ? idx.getX(i * 3) : i * 3;
+        const i1 = idx ? idx.getX(i * 3 + 1) : i * 3 + 1;
+        const i2 = idx ? idx.getX(i * 3 + 2) : i * 3 + 2;
+        va.fromBufferAttribute(pos, i0).applyMatrix4(obj.matrixWorld);
+        vb.fromBufferAttribute(pos, i1).applyMatrix4(obj.matrixWorld);
+        vc.fromBufferAttribute(pos, i2).applyMatrix4(obj.matrixWorld);
+        const tri = makeTriangle(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z);
+        if (tri) triangles.push(tri);
+      }
+    });
+
+    return {
+      grid: buildCollisionGrid(triangles),
+      meshCount,
+      triangleCount: triangles.length,
+    };
+  }
+
+  // Extract COL_* meshes from a future imported world.glb (legacy AABB mode)
   extractCollidersFromGLTF(sceneRoot) {
     const colliders = [];
     const box = new THREE.Box3();

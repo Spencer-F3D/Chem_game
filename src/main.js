@@ -1,8 +1,8 @@
 import './styles/main.css';
 import * as THREE from 'three';
-import { COMBAT, SCORING } from './config/constants.js';
+import { COMBAT, PHYSICS, SCORING } from './config/constants.js';
 import { t } from './config/i18n.js';
-import { ARENA_BLOCKS, SANDBOX_STATIONS, STAGE_BARRIERS, STAGES } from './data/stages.js';
+import { ARENA_BLOCKS, SANDBOX_STATIONS, STAGE_BARRIERS, STAGES, WORLD_MAP_LAYOUT } from './data/stages.js';
 import { AssetManager } from './engine/AssetManager.js';
 import { SoundFX } from './engine/Audio.js';
 import { CameraRig } from './engine/CameraRig.js';
@@ -35,6 +35,10 @@ class BondQuestApp {
     this.colliders = ARENA_BLOCKS.map((b) => ({ ...b, active: true }));
     this.barriers = STAGE_BARRIERS.map((b) => ({ ...b, active: true }));
     this.allColliders = [...this.colliders, ...this.barriers];
+    this.collisionGrid = null;
+    this.worldLoaded = false;
+    this.currentCheckpoint = WORLD_MAP_LAYOUT.checkpoints[0];
+    this.visitedCheckpoints = new Set(['start']);
 
     this.world.buildWhiteboxGeometry(this.colliders, this.barriers);
 
@@ -57,16 +61,62 @@ class BondQuestApp {
       player: this.player,
       enemies: () => this.enemies,
       camera: this.world.camera,
+      worldLoaded: () => this.worldLoaded,
+      collisionTriangles: () => (this.collisionGrid ? this.collisionGrid.triangleCount : 0),
+      checkpoint: () => this.currentCheckpoint,
       teleport: (x, y, z) => {
         this.player.x = x;
         this.player.y = y;
         this.player.z = z;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.vz = 0;
+        this.player.fallTimer = 0;
         this.player.syncMesh();
       },
     };
 
+    this._initWorldMap();
+
     this.lastTime = performance.now();
     requestAnimationFrame((now) => this._loop(now));
+  }
+
+  async _initWorldMap() {
+    await this.assets.loadManifest();
+    if (!this.assets.manifest?.world) return;
+    const gltf = await this.assets.loadOptionalGLB(this.assets.manifest.world);
+    if (!gltf?.scene) return;
+
+    const extracted = this.assets.extractCollisionGridFromGLTF(gltf.scene);
+    if (extracted.triangleCount === 0) return;
+
+    this.collisionGrid = extracted.grid;
+    this.worldLoaded = true;
+    this.world.setWorldGLTF(gltf.scene);
+    this.cameraRig.useWideOrbit = true;
+    this.allColliders = [];
+    this._setupWorldEntities();
+
+    if (this.state.mode === 'playing') {
+      this._resetPlayerToSpawn(this.state.isSandbox);
+    }
+  }
+
+  _resetPlayerToSpawn(sandbox = false) {
+    if (this.worldLoaded) {
+      const sp = WORLD_MAP_LAYOUT.spawn;
+      this.currentCheckpoint = WORLD_MAP_LAYOUT.checkpoints[0];
+      this.visitedCheckpoints = new Set(['start']);
+      this.player.reset({ x: sp.x, y: sp.y, z: sp.z }, sp.yaw);
+      this.cameraRig.reset(this.player, sp.yaw);
+    } else if (sandbox) {
+      this.player.reset({ x: 0, y: 0, z: -99 }, Math.PI);
+      this.cameraRig.reset(this.player, 0);
+    } else {
+      this.player.reset({ x: 0, y: 0, z: 6 }, Math.PI);
+      this.cameraRig.reset(this.player, 0);
+    }
   }
 
   _bindUI() {
@@ -139,7 +189,44 @@ class BondQuestApp {
     this.enemies = [];
     this.interactables = [];
 
-    // Spawn stage enemies & interactables
+    if (this.worldLoaded) {
+      WORLD_MAP_LAYOUT.enemies.forEach((ed) => {
+        const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
+        this.world.dynamicGroup.add(vis.root);
+        const enemy = new Enemy(ed, vis);
+        enemy.stageIndex = ed.stageIndex;
+        this.enemies.push(enemy);
+      });
+
+      WORLD_MAP_LAYOUT.stageInteractables.forEach((item) => {
+        const vis = this.assets.createInteractableVisual({ kind: item.kind });
+        vis.root.position.set(item.x, item.y, item.z);
+        if (item.rotY) vis.root.rotation.y = item.rotY;
+        this.world.dynamicGroup.add(vis.root);
+        this.interactables.push({
+          ...item,
+          visual: vis,
+          cleared: false,
+        });
+      });
+
+      if (this.state.isSandbox) {
+        WORLD_MAP_LAYOUT.sandboxStations.forEach((sb) => {
+          const vis = this.assets.createInteractableVisual({ kind: sb.kind, color: sb.color });
+          vis.root.position.set(sb.x, sb.y, sb.z);
+          this.world.dynamicGroup.add(vis.root);
+          this.interactables.push({
+            ...sb,
+            stageIndex: -1,
+            visual: vis,
+            cleared: false,
+          });
+        });
+      }
+      return;
+    }
+
+    // Legacy whitebox fallback
     STAGES.forEach((st, stIdx) => {
       st.enemies.forEach((ed) => {
         const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
@@ -194,16 +281,15 @@ class BondQuestApp {
     this._setupWorldEntities();
 
     if (sandbox) {
-      this.barriers.forEach((b) => this.world.setBarrierActive(b.id, false));
-      this.player.reset({ x: 0, y: 0, z: -99 });
+      if (!this.worldLoaded) this.barriers.forEach((b) => this.world.setBarrierActive(b.id, false));
+      this._resetPlayerToSpawn(true);
       this.player.ultEnergy = COMBAT.ultMaxEnergy;
-      this._spawnSandboxWave();
+      if (!this.worldLoaded) this._spawnSandboxWave();
     } else {
-      this.barriers.forEach((b) => this.world.setBarrierActive(b.id, true));
-      this.player.reset({ x: 0, y: 0, z: 6 });
+      if (!this.worldLoaded) this.barriers.forEach((b) => this.world.setBarrierActive(b.id, true));
+      this._resetPlayerToSpawn(false);
     }
 
-    this.cameraRig.reset(this.player);
     this.overlays.show(null);
     this.hud.setVisible(true);
     this.input.setGameplayActive(true);
@@ -223,18 +309,24 @@ class BondQuestApp {
   }
 
   _spawnSandboxWave() {
-    const spots = [
-      { id: `sb-e1-${Date.now()}`, x: -6, z: -112, hp: 70, isBoss: false },
-      { id: `sb-e2-${Date.now()}`, x: 6, z: -112, hp: 70, isBoss: false },
-      { id: `sb-boss-${Date.now()}`, x: 0, z: -114, hp: 160, isBoss: true },
-    ];
+    const spots = this.worldLoaded
+      ? [
+          { id: `sb-e1-${Date.now()}`, x: -60, y: 2, z: 6, hp: 70, isBoss: false, arenaCenter: [-66, 10], arenaRadius: 12 },
+          { id: `sb-e2-${Date.now()}`, x: -60, y: 2, z: 14, hp: 70, isBoss: false, arenaCenter: [-66, 10], arenaRadius: 12 },
+          { id: `sb-boss-${Date.now()}`, x: -72, y: 2, z: 10, hp: 160, isBoss: true, arenaCenter: [-66, 10], arenaRadius: 12 },
+        ]
+      : [
+          { id: `sb-e1-${Date.now()}`, x: -6, y: 0, z: -112, hp: 70, isBoss: false },
+          { id: `sb-e2-${Date.now()}`, x: 6, y: 0, z: -112, hp: 70, isBoss: false },
+          { id: `sb-boss-${Date.now()}`, x: 0, y: 0, z: -114, hp: 160, isBoss: true },
+        ];
     spots.forEach((ed) => {
       const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
       this.world.dynamicGroup.add(vis.root);
       const enemy = new Enemy(ed, vis);
       enemy.stageIndex = -1;
       this.enemies.push(enemy);
-      this.world.spawnBurst(ed.x, 1.0, ed.z, 0xf43f5e, 8);
+      this.world.spawnBurst(ed.x, (ed.y ?? 0) + 1.0, ed.z, 0xf43f5e, 8);
     });
     this.hud.showBanner(t(this.state.lang, 'bannerWaveSpawned'));
   }
@@ -446,7 +538,44 @@ class BondQuestApp {
   _stepGameplay(dt) {
     this.state.tick(dt);
     const look = this.input.consumeLook();
-    const { normalHit, skillCast, ultCast } = this.player.update(dt, this.input, this.cameraRig.yaw, this.allColliders, this.audio);
+    const { normalHit, skillCast, ultCast } = this.player.update(
+      dt,
+      this.input,
+      this.cameraRig.yaw,
+      this.allColliders,
+      this.audio,
+      this.collisionGrid,
+    );
+
+    // Checkpoints & natural fall respawn (world.glb)
+    if (this.worldLoaded) {
+      for (const cp of WORLD_MAP_LAYOUT.checkpoints) {
+        if (this.player.y < cp.minY || this.player.y > cp.maxY) continue;
+        const d = Math.hypot(this.player.x - cp.x, this.player.z - cp.z);
+        if (d <= cp.radius && cp.id !== this.currentCheckpoint?.id) {
+          this.currentCheckpoint = cp;
+          if (!this.visitedCheckpoints.has(cp.id)) {
+            this.visitedCheckpoints.add(cp.id);
+            const cpLabel = this.state.lang === 'zh' ? cp.labelZh : cp.labelEn;
+            this.hud.showBanner(`${t(this.state.lang, 'bannerCheckpoint')} ${cpLabel}`, 2.0);
+          }
+        }
+      }
+
+      if (this.player.fallTimer >= PHYSICS.maxFallTime || this.player.y < PHYSICS.fallThreshold) {
+        const cp = this.currentCheckpoint || WORLD_MAP_LAYOUT.checkpoints[0];
+        this.player.x = cp.x;
+        this.player.y = cp.y + 0.25;
+        this.player.z = cp.z;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.vz = 0;
+        this.player.fallTimer = 0;
+        this.player.syncMesh();
+        const cpLabel = this.state.lang === 'zh' ? cp.labelZh : cp.labelEn;
+        this.hud.showBanner(`${t(this.state.lang, 'bannerRespawnFall')} ${cpLabel}`, 2.2);
+      }
+    }
 
     // 1. Normal 3-hit melee attack
     if (normalHit) {
@@ -513,7 +642,7 @@ class BondQuestApp {
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive) continue;
-      const strike = e.update(dt, this.player, this.allColliders);
+      const strike = e.update(dt, this.player, this.allColliders, this.collisionGrid);
       if (strike && this.player.takeDamage(strike.damage, strike.nx, strike.nz)) {
         this.audio.hurt();
         this.hud.flashDamage();
@@ -539,11 +668,12 @@ class BondQuestApp {
     }
     this.player.syncMesh();
 
-    // Find nearest interactable
+    // Find nearest interactable (respecting vertical layer height)
     let nearest = null;
-    let bestDist = 3.2;
+    let bestDist = 3.4;
     for (const item of this.interactables) {
       if (item.cleared && !this.state.isSandbox) continue;
+      if (Math.abs((item.y ?? 0) - this.player.y) > 3.5) continue;
       const d = Math.hypot(item.x - this.player.x, item.z - this.player.z);
       if (d < bestDist) {
         bestDist = d;
@@ -555,7 +685,7 @@ class BondQuestApp {
       this._handleInteract(nearest);
     }
 
-    this.cameraRig.update(dt, this.player, look, this.allColliders);
+    this.cameraRig.update(dt, this.player, look, this.allColliders, this.collisionGrid);
 
     // Project alive enemy HP bars (damaged enemies or bosses within range)
     const barItems = [];
@@ -579,10 +709,10 @@ class BondQuestApp {
     const lang = this.state.lang;
     let objectiveText = t(lang, 'objSandbox');
     if (!this.state.isSandbox) {
-      const st = STAGES[this.state.stageIndex];
-      const alive = this._stageEnemiesAlive(this.state.stageIndex);
+      const stageEnemies = this.enemies.filter((e) => e.stageIndex === this.state.stageIndex);
+      const alive = stageEnemies.filter((e) => e.alive).length;
       if (alive > 0) {
-        objectiveText = `${t(lang, 'objDefeat')} (${st.enemies.length - alive}/${st.enemies.length})`;
+        objectiveText = `${t(lang, 'objDefeat')} (${stageEnemies.length - alive}/${stageEnemies.length})`;
       } else if (this.state.stageIndex === 2) {
         const gateDone = this.interactables.find((x) => x.id === 'gate-3')?.cleared;
         const chestDone = this.interactables.find((x) => x.id === 'chest-3')?.cleared;

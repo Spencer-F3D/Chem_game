@@ -1,4 +1,5 @@
 import { COMBAT, PHYSICS } from '../config/constants.js';
+import { resolveActorVsMesh } from '../engine/CollisionGrid.js';
 import { clampToArena, resolveActorVsBoxes } from '../engine/Physics.js';
 
 export class Player {
@@ -8,17 +9,18 @@ export class Player {
     this.reset({ x: 0, y: 0, z: 6 });
   }
 
-  reset(spawn = { x: 0, y: 0, z: 6 }) {
+  reset(spawn = { x: 0, y: 0, z: 6 }, rotY = Math.PI) {
     this.x = spawn.x;
     this.y = spawn.y;
     this.z = spawn.z;
     this.vx = 0;
     this.vy = 0;
     this.vz = 0;
-    this.rotY = Math.PI; // Face -Z initially (into the arena)
+    this.rotY = rotY;
     this.grounded = true;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
+    this.fallTimer = 0;
 
     this.hp = COMBAT.playerMaxHp;
     this.maxHp = COMBAT.playerMaxHp;
@@ -64,7 +66,7 @@ export class Player {
     return true;
   }
 
-  update(dt, input, cameraYaw, colliders, audio) {
+  update(dt, input, cameraYaw, colliders, audio, collisionGrid = null) {
     if (this.hurtIframes > 0) this.hurtIframes = Math.max(0, this.hurtIframes - dt);
     if (this.dashIframes > 0) this.dashIframes = Math.max(0, this.dashIframes - dt);
     if (this.ultIframes > 0) this.ultIframes = Math.max(0, this.ultIframes - dt);
@@ -184,9 +186,24 @@ export class Player {
     this.y += this.vy * dt;
     this.z += this.vz * dt;
 
-    const col = resolveActorVsBoxes(this, colliders, PHYSICS.playerRadius, PHYSICS.playerHeight, PHYSICS.stepHeight);
+    const col = collisionGrid
+      ? resolveActorVsMesh(this, collisionGrid, PHYSICS.playerRadius, PHYSICS.playerHeight, PHYSICS.stepHeight, wasGrounded)
+      : resolveActorVsBoxes(this, colliders, PHYSICS.playerRadius, PHYSICS.playerHeight, 0.28);
     this.grounded = col.grounded;
-    clampToArena(this, PHYSICS.arenaBounds, PHYSICS.playerRadius);
+    if (!collisionGrid) {
+      clampToArena(this, PHYSICS.arenaBounds, PHYSICS.playerRadius);
+    }
+
+    // Track continuous descending time for natural fall death/respawn on elevated maps
+    if (collisionGrid) {
+      if (!this.grounded && this.vy < 0) {
+        this.fallTimer += dt;
+      } else {
+        this.fallTimer = 0;
+      }
+    } else {
+      this.fallTimer = 0;
+    }
 
     if (!wasGrounded && this.grounded) {
       this.scaleY = 0.8;

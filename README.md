@@ -1,10 +1,10 @@
-# 鍵界 Bond Quest V2（`v2.1.0`）
+# 鍵界 Bond Quest V2（`v2.2.0`）
 
-> 3D 化學鍵學習動作冒險遊戲（Vite + Three.js）。目前為 **白盒基礎版本（Whitebox）**，已完成移動、跳躍、衝刺、普攻三段連擊、技能（`Q`/`K`）、大招（`F`）、敵人傷害與攻擊預警、碰撞、鏡頭、計分、重開、3 關新手教程與大世界沙盒（含全部 67 化合物分類題與 15 個互動點叉圖）。
+> 3D 化學鍵學習動作冒險遊戲（Vite + Three.js）。已正式匯入 **`world.glb` 立體 8 字多層方格關卡地圖**（源自 `stage-map v016`，含 `94` 組 `COL_*` 碰撞網格、空間雜湊三角網格物理、5 射線防穿模鏡頭、5 處檢查點與下落 `0.60s` 自然重生）。支援移動、跳躍、衝刺、普攻三段連擊、技能（`Q`/`K`）、大招（`F`）、敵人傷害與攻擊預警、計分、重開、3 關新手教程（共 21 名敵人與 Boss 聖殿）與大世界沙盒（全部 67 化合物分類題與 15 個互動點叉圖）。
 
 - **正式線上網址**：https://Spencer-F3D.github.io/Chem_game/
 - **GitHub Repository**：https://github.com/Spencer-F3D/Chem_game （分支 `main`；舊版 v1 已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag）
-- **目前版本**：**v2.1.0**（以 [`package.json`](package.json) 為準）
+- **目前版本**：**v2.2.0**（以 [`package.json`](package.json) 為準）
 - **關鍵文件**：
   - AI 代理操作守則：[`AGENTS.md`](AGENTS.md)
   - 開發路線圖與現況：[`PLAN.md`](PLAN.md)
