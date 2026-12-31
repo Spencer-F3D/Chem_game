@@ -8,6 +8,7 @@ import { UI_STRINGS } from '../src/config/i18n.js';
 import { COMPOUNDS, DOTCROSS, GIANT_IDS, GLOSSARY } from '../src/data/chemistry.js';
 import { WORLD_MAP_LAYOUT } from '../src/data/stages.js';
 import { buildCollisionGrid, makeTriangle, resolveActorVsMesh, resolveActorVsSealWalls, resolveCameraAntiClip } from '../src/engine/CollisionGrid.js';
+import { InputManager } from '../src/engine/Input.js';
 import { clampToArena, raycastCameraDistance, resolveActorVsBoxes, resolveCircleVsCircle } from '../src/engine/Physics.js';
 import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
 import { Enemy } from '../src/gameplay/Enemy.js';
@@ -280,7 +281,73 @@ test('world map asset: world.glb (glTF header), manifest.json, and CollisionGrid
   assert.equal(resolveActorVsSealWalls(openActor, testSeal, 0.55, 1.65), false, 'unlocked seal wall must not block');
 });
 
-// 10. Version sync check
+// 10. Mobile & touch input support checks
+test('mobile touch: viewport-fit meta, touch DOM shell, analog joystick & Player integration', () => {
+  const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
+  assert.ok(html.includes('id="touchControls"'), 'missing #touchControls');
+  assert.ok(html.includes('id="touchLookZone"'), 'missing #touchLookZone');
+  assert.ok(html.includes('id="touchJoystick"'), 'missing #touchJoystick');
+  assert.ok(html.includes('id="btnTouchAttack"'), 'missing #btnTouchAttack');
+  assert.ok(html.includes('id="btnTouchJump"'), 'missing #btnTouchJump');
+  assert.ok(html.includes('id="btnTouchDash"'), 'missing #btnTouchDash');
+  assert.ok(html.includes('id="btnTouchSkill"'), 'missing #btnTouchSkill');
+  assert.ok(html.includes('id="btnTouchUlt"'), 'missing #btnTouchUlt');
+  assert.ok(html.includes('<button id="interactPrompt"'), '#interactPrompt must be a tappable button');
+
+  const input = new InputManager(null);
+  input.setGameplayActive(true);
+  input.setTouchMove(0.6, -0.8);
+  const mv = input.getMoveVector();
+  assert.ok(Math.abs(mv.x - 0.6) < 1e-6 && Math.abs(mv.z - (-0.8)) < 1e-6 && Math.abs(mv.len - 1) < 1e-6);
+
+  // Oversized vector clamps cleanly to unit circle
+  input.setTouchMove(2, 0);
+  const clamped = input.getMoveVector();
+  assert.ok(Math.abs(clamped.x - 1) < 1e-6 && Math.abs(clamped.len - 1) < 1e-6);
+
+  // Touch look & pinch zoom
+  input.addTouchLook(14, -6);
+  input.addTouchPinch(-1.2);
+  const look = input.consumeLook();
+  assert.equal(look.isTouch, true);
+  assert.equal(look.dx, 14);
+  assert.equal(look.dy, -6);
+  assert.ok(Math.abs(look.wheel - (-1.2)) < 1e-6);
+
+  // Touch attack, jump hold, dash, skill
+  input.triggerTouchAttack();
+  assert.equal(input.consumeAttack(), true);
+  input.setTouchHeld('Space', true);
+  assert.equal(input.isDown('Space'), true);
+  assert.equal(input.consumePress('Space'), true);
+  input.setTouchHeld('Space', false);
+  assert.equal(input.isDown('Space'), false);
+
+  // Player moves with analog touch stick & triggers touch skill
+  const mkPlayerVisual = () => ({
+    root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
+    bodyGroup: { scale: { set() {} } },
+    cubeMat: { emissive: { setHex() {} }, emissiveIntensity: 0 },
+    slashMat: { opacity: 0 },
+    slashMesh: { rotation: { z: 0 } },
+  });
+  const p = new Player(mkPlayerVisual());
+  const startZ = p.z;
+  input.setTouchMove(0, -0.5);
+  input.triggerTouchPress('KeyQ');
+  const res = p.update(0.1, input, 0, [], null);
+  assert.ok(p.z < startZ, `player should move forward (-Z) with analog stick, got z=${p.z}`);
+  assert.ok(res.skillCast && res.skillCast.damage === COMBAT.skillDamage, 'touch Q should cast skill');
+
+  // clearAll on pause/inactive resets stick & held buttons
+  input.setTouchHeld('Space', true);
+  input.setGameplayActive(false);
+  assert.equal(input.getMoveVector().len, 0);
+  assert.equal(input.isDown('Space'), false);
+});
+
+// 11. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));

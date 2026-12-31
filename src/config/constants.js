@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.3.1';
+export const APP_VERSION = '2.4.0';
 
 export const PHYSICS = {
   gravity: -32,
@@ -66,6 +66,10 @@ export const CAMERA = {
   pivotHeight: 1.35,
   sensitivity: 0.0024,
   dragSensitivity: 0.0045,
+  touchSensitivity: 0.0056,
+  landscapeFov: 56,
+  portraitFov: 68,
+  portraitDistMul: 1.18,
 };
 
 export const SCORING = {

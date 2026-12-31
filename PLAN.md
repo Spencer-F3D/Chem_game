@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.3.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.4.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -26,6 +26,10 @@
   - 主畫面改為單一「開始遊戲」按鈕（移除模式選擇，沙盒由通關結算進入），點擊立即要求全螢幕與鎖定滑鼠。
   - 左上角版本徽章隨語言切換（`v2.3.0 · 3D MAP` / `v2.3.0 · 3D 立體地圖`），並對齊新地圖關卡名稱（下沉盆地／東北高台／Boss 聖殿）。
   - 新增純數學定向能量封印牆（`resolveActorVsSealWalls`）：3 道主路關卡出口須先清光本關敵人並完成關卡題目／寶箱才解封；全部 6 座琥珀金捷徑門須答對專屬純英文分類題才能通行（其中 Stage 1/2 捷徑門須先清怪）。
+- **Phase 2A.2（`v2.4.0`）— 手機直橫屏完整適配、多點觸控與行動效能優化**
+  - 新增 `src/ui/TouchControlsUI.js` 與 `#touchLookZone`：左下角類比虛擬搖桿（360° 移動＋死區）、空白區單指拖曳轉視角＋雙指捏合縮放鏡頭、右下角 5 鍵弧形動作群（普攻連擊圓點／長按跳躍／衝刺與技能冷卻遮罩／大招充能環），以及可點擊互動按鈕（`#interactPrompt` 改為 `<button>`），並支援暫停選單手動切換觸控模式。
+  - 全面升級手機直屏（`<= 640px`）與橫屏（`height <= 520px`）RWD、`100dvh`、`viewport-fit=cover`、`env(safe-area-inset-*)`、可捲動 Modal、`DotCrossModal` 單雙欄切換與 `34px+` 觸控步進鈕；直屏自動放寬垂直 FOV 至 `68°` 並微幅拉遠鏡頭距離。
+  - 行動端 WebGL 效能最佳化：觸控／小螢幕降載 `pixelRatio` 上限 `1.5` 與 `1024×1024` 陰影貼圖、共用火花與衝擊波幾何體、敵人頭頂血條改用 DOM 元素池複用（`translate3d`）取代每幀 `innerHTML` 重建。
 
 ---
 

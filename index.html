@@ -2,12 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="application-version" content="2.3.1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#070c17" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="application-version" content="2.4.0" />
     <title>Bond Quest V2 — 3D Chemistry Action</title>
   </head>
   <body>
     <canvas id="gameCanvas"></canvas>
+    <div id="touchLookZone" class="touch-look-zone hidden" aria-hidden="true"></div>
 
     <!-- HUD Layer -->
     <div id="hud" class="hud hidden">
@@ -110,10 +115,49 @@
       </div>
 
       <div class="hud-bottom">
-        <div id="interactPrompt" class="interact-prompt hidden"></div>
+        <button id="interactPrompt" class="interact-prompt hidden" type="button"></button>
         <div id="lockHint" class="lock-hint">Click 3D view to lock mouse · Esc to unlock</div>
         <div id="keybar" class="keybar">
           WASD Move · Space Jump · Shift Dash · LMB/J Attack · E Interact · R Restart · M Mute
+        </div>
+      </div>
+
+      <!-- Mobile Touch Controls (auto-enabled on touch devices) -->
+      <div id="touchControls" class="touch-controls hidden" aria-label="Touch Controls">
+        <div id="touchJoystick" class="touch-joystick" aria-label="Move Joystick">
+          <div id="touchJoystickBase" class="joystick-base">
+            <div class="joystick-ring"></div>
+            <div id="touchJoystickKnob" class="joystick-knob"></div>
+          </div>
+        </div>
+
+        <div id="touchActions" class="touch-actions" aria-label="Action Buttons">
+          <button id="btnTouchUlt" class="touch-btn touch-btn-ult" type="button" aria-label="Ultimate">
+            <span class="touch-btn-ring" id="touchUltRing"></span>
+            <span class="touch-btn-label" id="lblTouchUlt">ULT</span>
+            <span class="touch-btn-sub mono" id="touchUltSub">0%</span>
+          </button>
+          <button id="btnTouchSkill" class="touch-btn touch-btn-skill" type="button" aria-label="Skill">
+            <span class="touch-btn-cd" id="touchSkillCd"></span>
+            <span class="touch-btn-label" id="lblTouchSkill">SKILL</span>
+            <span class="touch-btn-sub mono" id="touchSkillSub"></span>
+          </button>
+          <button id="btnTouchDash" class="touch-btn touch-btn-dash" type="button" aria-label="Dash">
+            <span class="touch-btn-cd" id="touchDashCd"></span>
+            <span class="touch-btn-label" id="lblTouchDash">DASH</span>
+            <span class="touch-btn-sub mono" id="touchDashSub"></span>
+          </button>
+          <button id="btnTouchJump" class="touch-btn touch-btn-jump" type="button" aria-label="Jump">
+            <span class="touch-btn-label" id="lblTouchJump">JUMP</span>
+          </button>
+          <button id="btnTouchAttack" class="touch-btn touch-btn-atk" type="button" aria-label="Attack">
+            <span class="touch-btn-label" id="lblTouchAtk">ATK</span>
+            <span class="touch-atk-pips">
+              <span id="touchPip0" class="touch-pip"></span>
+              <span id="touchPip1" class="touch-pip"></span>
+              <span id="touchPip2" class="touch-pip"></span>
+            </span>
+          </button>
         </div>
       </div>
     </div>
@@ -123,12 +167,14 @@
       <div id="titleCard" class="modal-card title-card">
         <div class="title-header">
           <div>
-            <div id="versionPill" class="version-pill mono">v2.3.1 · 3D MAP</div>
+            <div id="versionPill" class="version-pill mono">v2.4.0 · 3D MAP</div>
             <h1 id="titleHeading">BOND QUEST V2</h1>
             <p id="titleSub" class="subtitle">3D Chemistry Action Adventure</p>
           </div>
           <button id="btnLangTitle" class="btn-chip btn-lang-lg" type="button">EN / 繁中</button>
         </div>
+
+        <div id="portraitTip" class="portrait-tip hidden"></div>
 
         <div class="title-actions">
           <button id="btnStartTutorial" class="btn-primary" type="button">Start Game</button>
@@ -147,6 +193,7 @@
           <button id="btnResume" class="btn-primary" type="button">Resume</button>
           <button id="btnPauseRestart" class="btn-secondary" type="button">Restart</button>
           <button id="btnPauseMute" class="btn-secondary" type="button">Sound</button>
+          <button id="btnTouchTogglePause" class="btn-secondary" type="button">Touch Controls: Auto</button>
           <button id="btnPauseTitle" class="btn-ghost" type="button">Title Screen</button>
         </div>
       </div>

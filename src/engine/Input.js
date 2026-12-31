@@ -3,19 +3,69 @@ export class InputManager {
     this.canvas = canvas;
     this.keys = new Set();
     this.justPressed = new Set();
+    this.touchHeld = new Set();
+    this.touchMoveX = 0;
+    this.touchMoveZ = 0;
     this.mouseDeltaX = 0;
     this.mouseDeltaY = 0;
+    this.touchDeltaX = 0;
+    this.touchDeltaY = 0;
     this.wheelDelta = 0;
+    this.touchPinchDelta = 0;
     this.attackQueued = false;
     this.rightDragging = false;
     this.pointerLocked = false;
     this.pointerLockSkipFrames = 0;
     this.gameplayActive = false;
 
-    this._bind();
+    this.detectedTouch = this._detectTouchCapability();
+    this.touchModeOverride = 'auto'; // 'auto' | 'on' | 'off'
+    this.onTouchDetected = null;
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && this.canvas) {
+      this._bind();
+    }
+  }
+
+  _detectTouchCapability() {
+    if (typeof window === 'undefined') return false;
+    try {
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const anyCoarse = window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches;
+      const touchPoints = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints || 0) : 0;
+      const hasTouchEvent = 'ontouchstart' in window;
+      return Boolean(coarse || (anyCoarse && window.innerWidth <= 1024) || (touchPoints > 0 && hasTouchEvent && window.innerWidth <= 1024));
+    } catch {
+      return false;
+    }
+  }
+
+  isTouchMode() {
+    if (this.touchModeOverride === 'on') return true;
+    if (this.touchModeOverride === 'off') return false;
+    return this.detectedTouch;
+  }
+
+  setTouchModeOverride(mode) {
+    if (mode === 'on' || mode === 'off' || mode === 'auto') {
+      this.touchModeOverride = mode;
+    }
+  }
+
+  markTouchDetected() {
+    if (!this.detectedTouch) {
+      this.detectedTouch = true;
+      this.onTouchDetected?.();
+    }
   }
 
   _bind() {
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        this.markTouchDetected();
+      }
+    }, { passive: true });
+
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (!this.keys.has(e.code)) {
@@ -32,16 +82,12 @@ export class InputManager {
     });
 
     window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.justPressed.clear();
-      this.rightDragging = false;
+      this.clearAll();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        this.keys.clear();
-        this.justPressed.clear();
-        this.rightDragging = false;
+        this.clearAll();
       }
     });
 
@@ -53,7 +99,7 @@ export class InputManager {
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
-      if (!this.gameplayActive) return;
+      if (!this.gameplayActive || this.isTouchMode()) return;
       if (e.button === 0) {
         if (!this.pointerLocked && this.canvas.requestPointerLock) {
           try { this.canvas.requestPointerLock(); } catch { /* ignore */ }
@@ -89,18 +135,30 @@ export class InputManager {
     }, { passive: true });
   }
 
+  clearAll() {
+    this.keys.clear();
+    this.justPressed.clear();
+    this.touchHeld.clear();
+    this.touchMoveX = 0;
+    this.touchMoveZ = 0;
+    this.touchDeltaX = 0;
+    this.touchDeltaY = 0;
+    this.touchPinchDelta = 0;
+    this.attackQueued = false;
+    this.rightDragging = false;
+  }
+
   setGameplayActive(active) {
     this.gameplayActive = active;
     if (!active) {
-      this.keys.clear();
-      this.justPressed.clear();
-      this.attackQueued = false;
-      this.rightDragging = false;
+      this.clearAll();
       this.unlockPointer();
     }
   }
 
   lockPointer() {
+    if (this.isTouchMode()) return;
+    if (typeof document === 'undefined' || !this.canvas) return;
     if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
       try {
         const p = this.canvas.requestPointerLock();
@@ -110,13 +168,70 @@ export class InputManager {
   }
 
   unlockPointer() {
+    if (typeof document === 'undefined' || !this.canvas) return;
     if (document.pointerLockElement === this.canvas && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch { /* ignore */ }
     }
   }
 
+  setTouchMove(x, z) {
+    const mag = Math.hypot(x, z);
+    if (mag > 1) {
+      this.touchMoveX = x / mag;
+      this.touchMoveZ = z / mag;
+    } else {
+      this.touchMoveX = x;
+      this.touchMoveZ = z;
+    }
+  }
+
+  setTouchHeld(code, held) {
+    if (held) {
+      if (!this.touchHeld.has(code)) {
+        this.justPressed.add(code);
+      }
+      this.touchHeld.add(code);
+    } else {
+      this.touchHeld.delete(code);
+    }
+  }
+
+  triggerTouchPress(code) {
+    this.justPressed.add(code);
+  }
+
+  triggerTouchAttack() {
+    this.attackQueued = true;
+  }
+
+  addTouchLook(dx, dy) {
+    if (!this.gameplayActive) return;
+    this.touchDeltaX += Math.max(-120, Math.min(120, dx));
+    this.touchDeltaY += Math.max(-120, Math.min(120, dy));
+  }
+
+  addTouchPinch(delta) {
+    if (!this.gameplayActive) return;
+    this.touchPinchDelta += Math.max(-6, Math.min(6, delta));
+  }
+
   isDown(code) {
-    return this.keys.has(code);
+    return this.keys.has(code) || this.touchHeld.has(code);
+  }
+
+  getMoveVector() {
+    let x = this.touchMoveX;
+    let z = this.touchMoveZ;
+    if (this.isDown('KeyW') || this.isDown('ArrowUp')) z -= 1;
+    if (this.isDown('KeyS') || this.isDown('ArrowDown')) z += 1;
+    if (this.isDown('KeyA') || this.isDown('ArrowLeft')) x -= 1;
+    if (this.isDown('KeyD') || this.isDown('ArrowRight')) x += 1;
+    const len = Math.hypot(x, z);
+    if (len > 1) {
+      x /= len;
+      z /= len;
+    }
+    return { x, z, len: Math.min(1, len) };
   }
 
   consumePress(code) {
@@ -134,13 +249,23 @@ export class InputManager {
   }
 
   consumeLook() {
-    const dx = this.mouseDeltaX;
-    const dy = this.mouseDeltaY;
-    const wheel = this.wheelDelta;
+    const useTouch = Math.abs(this.touchDeltaX) > 0 || Math.abs(this.touchDeltaY) > 0;
+    const dx = useTouch ? this.touchDeltaX : this.mouseDeltaX;
+    const dy = useTouch ? this.touchDeltaY : this.mouseDeltaY;
+    const wheel = this.wheelDelta + this.touchPinchDelta;
     this.mouseDeltaX = 0;
     this.mouseDeltaY = 0;
+    this.touchDeltaX = 0;
+    this.touchDeltaY = 0;
     this.wheelDelta = 0;
-    return { dx, dy, wheel, isDrag: this.rightDragging && !this.pointerLocked };
+    this.touchPinchDelta = 0;
+    return {
+      dx,
+      dy,
+      wheel,
+      isDrag: this.rightDragging && !this.pointerLocked,
+      isTouch: useTouch,
+    };
   }
 
   endFrame() {

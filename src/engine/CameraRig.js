@@ -55,7 +55,11 @@ export class CameraRig {
   }
 
   update(dt, targetPos, lookInput, colliders, collisionGrid = null) {
-    const sens = lookInput.isDrag ? CAMERA.dragSensitivity : CAMERA.sensitivity;
+    const sens = lookInput.isTouch
+      ? (CAMERA.touchSensitivity ?? 0.0056)
+      : lookInput.isDrag
+        ? CAMERA.dragSensitivity
+        : CAMERA.sensitivity;
     this.yaw -= lookInput.dx * sens;
     this.pitch = Math.max(
       CAMERA.minPitch,
@@ -77,9 +81,15 @@ export class CameraRig {
     this.pivot.y += (desiredPivotY - this.pivot.y) * lerpT;
     this.pivot.z += (desiredPivotZ - this.pivot.z) * lerpT;
 
+    // Slightly pull camera back on portrait screens so player has comfortable spatial awareness
+    const isPortrait = this.camera.aspect > 0 && this.camera.aspect < 0.95;
+    const effDist = isPortrait
+      ? Math.min(CAMERA.maxDist + 2.5, this.distance * (CAMERA.portraitDistMul ?? 1.18))
+      : this.distance;
+
     // Desired spherical camera offset (+Z behind when yaw=0)
-    const horiz = Math.cos(this.pitch) * this.distance;
-    const vert = Math.sin(this.pitch) * this.distance;
+    const horiz = Math.cos(this.pitch) * effDist;
+    const vert = Math.sin(this.pitch) * effDist;
     const desiredCam = {
       x: this.pivot.x + Math.sin(this.yaw) * horiz,
       y: this.pivot.y + vert,

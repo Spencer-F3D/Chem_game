@@ -16,6 +16,7 @@ import { DotCrossModal } from './ui/DotCrossModal.js';
 import { HudUI } from './ui/HudUI.js';
 import { OverlayUI } from './ui/OverlayUI.js';
 import { QuizModal } from './ui/QuizModal.js';
+import { TouchControlsUI } from './ui/TouchControlsUI.js';
 
 class BondQuestApp {
   constructor() {
@@ -31,6 +32,12 @@ class BondQuestApp {
     this.overlays = new OverlayUI();
     this.quizModal = new QuizModal();
     this.dcModal = new DotCrossModal();
+    this.touchUI = new TouchControlsUI(this.input, this.audio);
+    this.currentNearest = null;
+
+    this.input.onTouchDetected = () => {
+      this._syncTouchMode();
+    };
 
     this.colliders = ARENA_BLOCKS.map((b) => ({ ...b, active: true }));
     this.barriers = STAGE_BARRIERS.map((b) => ({ ...b, active: true }));
@@ -51,6 +58,7 @@ class BondQuestApp {
     this.hitstopTimer = 0;
 
     this._bindUI();
+    this._syncTouchMode();
     this._syncLanguage();
     this._setupWorldEntities();
     this.overlays.show('title');
@@ -64,6 +72,11 @@ class BondQuestApp {
       sealWalls: () => this.sealWalls.map((s) => ({ id: s.id, active: s.active, kind: s.kind })),
       camera: this.world.camera,
       worldLoaded: () => this.worldLoaded,
+      isTouchMode: () => this.input.isTouchMode(),
+      setTouchMode: (mode) => {
+        this.input.setTouchModeOverride(mode);
+        this._syncTouchMode();
+      },
       collisionTriangles: () => (this.collisionGrid ? this.collisionGrid.triangleCount : 0),
       checkpoint: () => this.currentCheckpoint,
       teleport: (x, y, z) => {
@@ -140,9 +153,35 @@ class BondQuestApp {
     document.getElementById('btnMuteHud').addEventListener('click', toggleMute);
     document.getElementById('btnPauseMute').addEventListener('click', toggleMute);
 
+    const btnTouchToggle = document.getElementById('btnTouchTogglePause');
+    if (btnTouchToggle) {
+      btnTouchToggle.addEventListener('click', () => {
+        this.audio.click();
+        const next = this.input.isTouchMode() ? 'off' : 'on';
+        this.input.setTouchModeOverride(next);
+        this._syncTouchMode();
+      });
+    }
+
+    const interactBtn = document.getElementById('interactPrompt');
+    if (interactBtn) {
+      interactBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.state.mode === 'playing' && this.currentNearest) {
+          this._handleInteract(this.currentNearest);
+        }
+      });
+    }
+
+    // Unlock WebAudio on first touch gesture (required on iOS Safari)
+    window.addEventListener('pointerdown', () => {
+      this.audio.ensureCtx();
+    }, { once: true, passive: true });
+
     document.getElementById('btnStartTutorial').addEventListener('click', () => {
       this.audio.click();
-      // Immediately enter fullscreen & lock pointer within the user gesture callback
+      // Immediately enter fullscreen (when supported) & lock pointer only on non-touch desktop
       const el = document.documentElement;
       if (!document.fullscreenElement && el.requestFullscreen) {
         try {
@@ -151,7 +190,9 @@ class BondQuestApp {
         } catch { /* ignore */ }
       }
       this.startRun(false);
-      this.input.lockPointer();
+      if (!this.input.isTouchMode()) {
+        this.input.lockPointer();
+      }
     });
     const btnSandbox = document.getElementById('btnStartSandbox');
     if (btnSandbox) {
@@ -173,6 +214,8 @@ class BondQuestApp {
     const backToTitle = () => {
       this.state.resetRun('title');
       this.input.setGameplayActive(false);
+      this.touchUI.setVisible(false);
+      this.hud.updateEnemyBars([]);
       this.hud.setVisible(false);
       this.overlays.show('title');
     };
@@ -193,9 +236,19 @@ class BondQuestApp {
     });
   }
 
+  _syncTouchMode() {
+    const isTouch = this.input.isTouchMode();
+    document.body.classList.toggle('is-touch', isTouch);
+    this.hud.setTouchMode(isTouch);
+    this.overlays.setTouchMode(isTouch);
+    this.touchUI.setVisible(isTouch && this.state.mode === 'playing');
+    this._syncLanguage();
+  }
+
   _syncLanguage() {
     this.hud.applyLang(this.state.lang, this.state.muted);
     this.overlays.applyLang(this.state.lang, this.state.muted);
+    this.touchUI.applyLang(this.state.lang);
   }
 
   _setupWorldEntities() {
@@ -348,6 +401,7 @@ class BondQuestApp {
     this.overlays.show(null);
     this.hud.setVisible(true);
     this.input.setGameplayActive(true);
+    this.touchUI.setVisible(this.input.isTouchMode());
     this._updateInteractableVisuals();
   }
 
@@ -355,11 +409,14 @@ class BondQuestApp {
     if (paused && this.state.mode === 'playing') {
       this.state.mode = 'paused';
       this.input.setGameplayActive(false);
+      this.touchUI.setVisible(false);
+      this.hud.updateEnemyBars([]);
       this.overlays.show('pause');
     } else if (!paused && this.state.mode === 'paused') {
       this.state.mode = 'playing';
       this.overlays.show(null);
       this.input.setGameplayActive(true);
+      this.touchUI.setVisible(this.input.isTouchMode());
     }
   }
 
@@ -408,9 +465,12 @@ class BondQuestApp {
 
   _projectToScreen(wx, wy, wz) {
     const v = new THREE.Vector3(wx, wy, wz).project(this.world.camera);
+    const vv = window.visualViewport;
+    const vw = (vv && vv.width) || window.innerWidth;
+    const vh = (vv && vv.height) || window.innerHeight;
     return {
-      x: (v.x * 0.5 + 0.5) * window.innerWidth,
-      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+      x: (v.x * 0.5 + 0.5) * vw,
+      y: (-v.y * 0.5 + 0.5) * vh,
     };
   }
 
@@ -431,6 +491,8 @@ class BondQuestApp {
     if (item.mode === 'quiz') {
       this.state.mode = 'quiz';
       this.input.setGameplayActive(false);
+      this.touchUI.setVisible(false);
+      this.hud.updateEnemyBars([]);
       this.quizModal.open(item.compoundId, {
         sandbox: this.state.isSandbox && !!item.allowSwitch,
         lang: this.state.lang,
@@ -450,6 +512,7 @@ class BondQuestApp {
         onComplete: () => {
           this.state.mode = 'playing';
           this.input.setGameplayActive(true);
+          this.touchUI.setVisible(this.input.isTouchMode());
           if (item.kind === 'gold_portal') {
             if (!item.cleared) {
               item.cleared = true;
@@ -469,11 +532,14 @@ class BondQuestApp {
         onCloseSandbox: () => {
           this.state.mode = 'playing';
           this.input.setGameplayActive(true);
+          this.touchUI.setVisible(this.input.isTouchMode());
         },
       });
     } else if (item.mode === 'dotcross') {
       this.state.mode = 'dotcross';
       this.input.setGameplayActive(false);
+      this.touchUI.setVisible(false);
+      this.hud.updateEnemyBars([]);
       this.dcModal.open(item.dcId, {
         sandbox: this.state.isSandbox && !!item.allowSwitch,
         lang: this.state.lang,
@@ -492,6 +558,7 @@ class BondQuestApp {
         onComplete: () => {
           this.state.mode = 'playing';
           this.input.setGameplayActive(true);
+          this.touchUI.setVisible(this.input.isTouchMode());
           if (!this.state.isSandbox && !item.cleared) {
             item.cleared = true;
             this._onTutorialItemCleared(item.stageIndex);
@@ -500,6 +567,7 @@ class BondQuestApp {
         onCloseSandbox: () => {
           this.state.mode = 'playing';
           this.input.setGameplayActive(true);
+          this.touchUI.setVisible(this.input.isTouchMode());
         },
       });
     }
@@ -544,6 +612,8 @@ class BondQuestApp {
         this.state.save();
         this.state.mode = 'victory';
         this.input.setGameplayActive(false);
+        this.touchUI.setVisible(false);
+        this.hud.updateEnemyBars([]);
         this.overlays.applyLang(this.state.lang, this.state.muted);
         this.overlays.show('victory', this.state);
       } else {
@@ -739,6 +809,8 @@ class BondQuestApp {
         if (this.player.hp <= 0) {
           this.state.mode = 'gameover';
           this.input.setGameplayActive(false);
+          this.touchUI.setVisible(false);
+          this.hud.updateEnemyBars([]);
           this.overlays.show('gameover');
           return;
         }
@@ -769,6 +841,7 @@ class BondQuestApp {
       }
     }
 
+    this.currentNearest = nearest;
     if (nearest && this.input.consumePress('KeyE')) {
       this._handleInteract(nearest);
     }
@@ -776,6 +849,9 @@ class BondQuestApp {
     this.cameraRig.update(dt, this.player, look, this.allColliders, this.collisionGrid);
 
     // Project alive enemy HP bars (damaged enemies or bosses within range)
+    const vv = window.visualViewport;
+    const vw = (vv && vv.width) || window.innerWidth;
+    const vh = (vv && vv.height) || window.innerHeight;
     const barItems = [];
     const projV = new THREE.Vector3();
     for (const e of this.enemies) {
@@ -784,8 +860,8 @@ class BondQuestApp {
       projV.set(e.x, e.y + e.height + 0.45, e.z).project(this.world.camera);
       if (projV.z > 1) continue;
       barItems.push({
-        x: (projV.x * 0.5 + 0.5) * window.innerWidth,
-        y: (-projV.y * 0.5 + 0.5) * window.innerHeight,
+        x: (projV.x * 0.5 + 0.5) * vw,
+        y: (-projV.y * 0.5 + 0.5) * vh,
         hp: e.hp,
         maxHp: e.maxHp,
         isBoss: e.isBoss,
@@ -820,7 +896,8 @@ class BondQuestApp {
         interactText = `${lbl} — ${t(lang, hintKey)}`;
         interactLocked = true;
       } else {
-        interactText = `${t(lang, 'promptPrefix')} ${lbl}`;
+        const prefix = this.input.isTouchMode() ? t(lang, 'promptTapPrefix') : t(lang, 'promptPrefix');
+        interactText = `${prefix} ${lbl}`;
       }
     }
 
@@ -832,6 +909,7 @@ class BondQuestApp {
       interactLocked,
       pointerLocked: this.input.pointerLocked,
     });
+    this.touchUI.update(this.player);
   }
 }
 

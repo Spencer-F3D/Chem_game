@@ -90,24 +90,35 @@ export class Player {
       this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     }
 
-    // Camera-relative movement input
+    // Camera-relative movement input (supports both keyboard & analog touch joystick)
     let inX = 0;
     let inZ = 0;
-    if (input.isDown('KeyW') || input.isDown('ArrowUp')) inZ -= 1;
-    if (input.isDown('KeyS') || input.isDown('ArrowDown')) inZ += 1;
-    if (input.isDown('KeyA') || input.isDown('ArrowLeft')) inX -= 1;
-    if (input.isDown('KeyD') || input.isDown('ArrowRight')) inX += 1;
+    let len = 0;
+    if (typeof input.getMoveVector === 'function') {
+      const mv = input.getMoveVector();
+      inX = mv.x;
+      inZ = mv.z;
+      len = mv.len;
+    } else {
+      if (input.isDown('KeyW') || input.isDown('ArrowUp')) inZ -= 1;
+      if (input.isDown('KeyS') || input.isDown('ArrowDown')) inZ += 1;
+      if (input.isDown('KeyA') || input.isDown('ArrowLeft')) inX -= 1;
+      if (input.isDown('KeyD') || input.isDown('ArrowRight')) inX += 1;
+      len = Math.min(1, Math.hypot(inX, inZ));
+      if (len > 0) {
+        const raw = Math.hypot(inX, inZ);
+        inX /= raw;
+        inZ /= raw;
+      }
+    }
 
     let moveX = 0;
     let moveZ = 0;
-    const len = Math.hypot(inX, inZ);
-    if (len > 0) {
-      const nx = inX / len;
-      const nz = inZ / len;
+    if (len > 0.001) {
       const cos = Math.cos(cameraYaw);
       const sin = Math.sin(cameraYaw);
-      moveX = nx * cos + nz * sin;
-      moveZ = -nx * sin + nz * cos;
+      moveX = inX * cos + inZ * sin;
+      moveZ = -inX * sin + inZ * cos;
     }
 
     // Dash trigger
@@ -115,9 +126,10 @@ export class Player {
       this.dashTimer = PHYSICS.dashDuration;
       this.dashIframes = PHYSICS.dashIframes;
       this.dashCooldown = PHYSICS.dashCooldown;
-      if (len > 0) {
-        this.dashDirX = moveX;
-        this.dashDirZ = moveZ;
+      const moveMag = Math.hypot(moveX, moveZ);
+      if (moveMag > 0.05) {
+        this.dashDirX = moveX / moveMag;
+        this.dashDirZ = moveZ / moveMag;
       } else {
         this.dashDirX = Math.sin(this.rotY);
         this.dashDirZ = Math.cos(this.rotY);

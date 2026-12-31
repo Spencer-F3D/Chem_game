@@ -1,15 +1,35 @@
 import * as THREE from 'three';
+import { CAMERA } from '../config/constants.js';
+
+function detectMobilePerf() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const smallSide = Math.min(window.innerWidth, window.innerHeight) <= 768;
+    return Boolean(coarse || smallSide);
+  } catch {
+    return false;
+  }
+}
 
 export class WorldScene {
   constructor(canvas, assets) {
     this.canvas = canvas;
     this.assets = assets;
+    this.isMobilePerf = detectMobilePerf();
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !this.isMobilePerf,
+      powerPreference: 'high-performance',
+    });
+    const maxDpr = this.isMobilePerf ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+
+    const { w, h } = this._getViewportSize();
+    this.renderer.setSize(w, h, false);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.isMobilePerf ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
 
@@ -17,7 +37,13 @@ export class WorldScene {
     this.scene.background = new THREE.Color(0x0b1220);
     this.scene.fog = new THREE.FogExp2(0x0b1220, 0.0042);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 450);
+    const aspect = w / Math.max(1, h);
+    const fov = aspect < 0.95 ? (CAMERA.portraitFov ?? 68) : (CAMERA.landscapeFov ?? 56);
+    this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 450);
+
+    // Shared FX geometries to avoid mobile GPU/GC spikes during combat
+    this._sparkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    this._shockwaveGeo = new THREE.RingGeometry(0.65, 1.0, this.isMobilePerf ? 24 : 36);
 
     this._setupLights();
     this._setupFloor();
@@ -32,7 +58,23 @@ export class WorldScene {
     this.shockwaves = [];
     this.barriers = new Map();
 
-    window.addEventListener('resize', () => this.resize());
+    this._resizeTimer = null;
+    const onResize = () => this.resize();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => {
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = setTimeout(() => this.resize(), 180);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onResize);
+    }
+  }
+
+  _getViewportSize() {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    const w = Math.max(1, Math.round((vv && vv.width) || window.innerWidth));
+    const h = Math.max(1, Math.round((vv && vv.height) || window.innerHeight));
+    return { w, h };
   }
 
   _setupLights() {
@@ -42,7 +84,8 @@ export class WorldScene {
     const dir = new THREE.DirectionalLight(0xffffff, 1.25);
     dir.position.set(55, 92, 48);
     dir.castShadow = true;
-    dir.shadow.mapSize.set(2048, 2048);
+    const shadowSize = this.isMobilePerf ? 1024 : 2048;
+    dir.shadow.mapSize.set(shadowSize, shadowSize);
     dir.shadow.camera.near = 5;
     dir.shadow.camera.far = 280;
     dir.shadow.camera.left = -110;
@@ -157,9 +200,12 @@ export class WorldScene {
   }
 
   spawnBurst(x, y, z, color = 0x38bdf8, count = 10) {
-    for (let i = 0; i < count; i++) {
+    const maxCount = this.isMobilePerf ? Math.max(4, Math.round(count * 0.65)) : count;
+    // Cap simultaneous sparks to stay silky-smooth on mobile WebGL
+    if (this.sparks.length > (this.isMobilePerf ? 48 : 120)) return;
+    for (let i = 0; i < maxCount; i++) {
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.16, 0.16),
+        this._sparkGeo,
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }),
       );
       mesh.position.set(x, y, z);
@@ -185,7 +231,7 @@ export class WorldScene {
       opacity: 0.85,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.65, 1.0, 36), mat);
+    const mesh = new THREE.Mesh(this._shockwaveGeo, mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, y, z);
     this.fxGroup.add(mesh);
@@ -198,7 +244,6 @@ export class WorldScene {
       sw.life -= dt;
       if (sw.life <= 0) {
         this.fxGroup.remove(sw.mesh);
-        sw.mesh.geometry.dispose();
         sw.mat.dispose();
         this.shockwaves.splice(i, 1);
         continue;
@@ -214,7 +259,6 @@ export class WorldScene {
       s.life -= dt;
       if (s.life <= 0) {
         this.fxGroup.remove(s.mesh);
-        s.mesh.geometry.dispose();
         s.mesh.material.dispose();
         this.sparks.splice(i, 1);
         continue;
@@ -230,10 +274,13 @@ export class WorldScene {
   }
 
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.camera.aspect = w / h;
+    const { w, h } = this._getViewportSize();
+    const aspect = w / Math.max(1, h);
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 0.95 ? (CAMERA.portraitFov ?? 68) : (CAMERA.landscapeFov ?? 56);
     this.camera.updateProjectionMatrix();
+    const maxDpr = this.isMobilePerf ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(w, h, false);
   }
 

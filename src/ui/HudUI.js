@@ -51,6 +51,12 @@ export class HudUI {
       slotUlt: document.getElementById('slotUlt'),
     };
     this.bannerTimer = 0;
+    this._enemyBarPool = [];
+    this._touchMode = false;
+  }
+
+  setTouchMode(isTouch) {
+    this._touchMode = !!isTouch;
   }
 
   setVisible(visible) {
@@ -65,10 +71,18 @@ export class HudUI {
     this.el.lblBest.textContent = t(lang, 'hudBest');
     this.el.lblTime.textContent = t(lang, 'hudTime');
     this.el.lblCombo.textContent = t(lang, 'hudCombo');
-    this.el.btnLang.textContent = lang === 'en' ? 'EN → 繁中' : '繁中 → EN';
-    this.el.btnMute.textContent = `${t(lang, 'btnMute')} ${muted ? 'OFF' : 'ON'} [M]`;
-    this.el.btnRestart.textContent = `${t(lang, 'btnRestart')} [R]`;
-    this.el.btnPause.textContent = `${t(lang, 'btnPause')} [Esc]`;
+    this.el.btnLang.textContent = this._touchMode
+      ? (lang === 'en' ? '繁中' : 'EN')
+      : (lang === 'en' ? 'EN → 繁中' : '繁中 → EN');
+    this.el.btnMute.textContent = this._touchMode
+      ? (lang === 'zh' ? (muted ? '靜音' : '音效') : (muted ? 'MUTE' : 'SFX'))
+      : `${t(lang, 'btnMute')} ${muted ? 'OFF' : 'ON'} [M]`;
+    this.el.btnRestart.textContent = this._touchMode
+      ? `${t(lang, 'btnRestart')}`
+      : `${t(lang, 'btnRestart')} [R]`;
+    this.el.btnPause.textContent = this._touchMode
+      ? `${t(lang, 'btnPause')}`
+      : `${t(lang, 'btnPause')} [Esc]`;
     this.el.lockHint.textContent = t(lang, 'clickToLock');
     this.el.keybar.textContent = t(lang, 'keybar');
     this.el.lblSkillNormal.textContent = t(lang, 'skillNormalName');
@@ -86,12 +100,29 @@ export class HudUI {
   }
 
   updateEnemyBars(items) {
-    this.el.enemyBars.innerHTML = items
-      .map((it) => {
-        const pct = Math.max(0, Math.min(100, (it.hp / it.maxHp) * 100));
-        return `<div class="enemy-hp-wrap ${it.isBoss ? 'boss' : ''}" style="left:${it.x}px;top:${it.y}px"><div class="enemy-hp-fill" style="width:${pct}%"></div></div>`;
-      })
-      .join('');
+    // Reuse DOM nodes via pool to avoid per-frame layout/GC churn on mobile
+    while (this._enemyBarPool.length < items.length) {
+      const wrap = document.createElement('div');
+      wrap.className = 'enemy-hp-wrap';
+      const fill = document.createElement('div');
+      fill.className = 'enemy-hp-fill';
+      wrap.appendChild(fill);
+      this.el.enemyBars.appendChild(wrap);
+      this._enemyBarPool.push({ wrap, fill });
+    }
+    for (let i = 0; i < this._enemyBarPool.length; i++) {
+      const node = this._enemyBarPool[i];
+      if (i >= items.length) {
+        node.wrap.style.display = 'none';
+        continue;
+      }
+      const it = items[i];
+      const pct = Math.max(0, Math.min(100, (it.hp / it.maxHp) * 100));
+      node.wrap.style.display = '';
+      node.wrap.classList.toggle('boss', !!it.isBoss);
+      node.wrap.style.transform = `translate3d(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      node.fill.style.width = `${pct.toFixed(1)}%`;
+    }
   }
 
   showBanner(text, dur = 2.0) {
@@ -152,8 +183,8 @@ export class HudUI {
       this.el.comboPill.classList.add('hidden');
     }
 
-    this.el.reticle.classList.toggle('hidden', !pointerLocked || state.mode !== 'playing');
-    this.el.lockHint.classList.toggle('hidden', pointerLocked || state.mode !== 'playing');
+    this.el.reticle.classList.toggle('hidden', this._touchMode || !pointerLocked || state.mode !== 'playing');
+    this.el.lockHint.classList.toggle('hidden', this._touchMode || pointerLocked || state.mode !== 'playing');
 
     // Combat skill bar sync
     this.el.comboPips.forEach((pip, i) => {

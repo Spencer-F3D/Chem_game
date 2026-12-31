@@ -9,6 +9,11 @@ export class OverlayUI {
       gameover: document.getElementById('gameOverCard'),
       victory: document.getElementById('victoryCard'),
     };
+    this._touchMode = false;
+  }
+
+  setTouchMode(isTouch) {
+    this._touchMode = !!isTouch;
   }
 
   applyLang(lang, muted) {
@@ -22,18 +27,35 @@ export class OverlayUI {
     document.getElementById('btnLangTitle').textContent = lang === 'en' ? 'EN → 繁中' : '繁中 → EN';
     document.getElementById('lblControlsTitle').textContent = t(lang, 'controlsTitle');
 
-    const ctrls = [
-      ['WASD / Arrows', t(lang, 'ctrlMove')],
-      ['Space', t(lang, 'ctrlJump')],
-      ['Shift', t(lang, 'ctrlDash')],
-      ['LMB / J', t(lang, 'ctrlAttack')],
-      ['Q / K', t(lang, 'ctrlSkill')],
-      ['F', t(lang, 'ctrlUlt')],
-      ['E', t(lang, 'ctrlInteract')],
-      ['Mouse / RMB', t(lang, 'ctrlCamera')],
-      ['R', t(lang, 'ctrlRestart')],
-      ['M', t(lang, 'ctrlMute')],
-    ];
+    const portraitTip = document.getElementById('portraitTip');
+    if (portraitTip) {
+      portraitTip.textContent = t(lang, 'portraitTip');
+    }
+
+    const ctrls = this._touchMode
+      ? [
+          [t(lang, 'touchKeyMove'), t(lang, 'touchCtrlMove')],
+          [t(lang, 'touchKeyLook'), t(lang, 'touchCtrlLook')],
+          [t(lang, 'touchKeyZoom'), t(lang, 'touchCtrlZoom')],
+          [t(lang, 'touchLblAtk'), t(lang, 'touchCtrlAtk')],
+          [t(lang, 'touchLblJump'), t(lang, 'touchCtrlJump')],
+          [t(lang, 'touchLblDash'), t(lang, 'touchCtrlDash')],
+          [t(lang, 'touchLblSkill'), t(lang, 'touchCtrlSkill')],
+          [t(lang, 'touchLblUlt'), t(lang, 'touchCtrlUlt')],
+          [t(lang, 'touchKeyInteract'), t(lang, 'touchCtrlInteract')],
+        ]
+      : [
+          ['WASD / Arrows', t(lang, 'ctrlMove')],
+          ['Space', t(lang, 'ctrlJump')],
+          ['Shift', t(lang, 'ctrlDash')],
+          ['LMB / J', t(lang, 'ctrlAttack')],
+          ['Q / K', t(lang, 'ctrlSkill')],
+          ['F', t(lang, 'ctrlUlt')],
+          ['E', t(lang, 'ctrlInteract')],
+          ['Mouse / RMB', t(lang, 'ctrlCamera')],
+          ['R', t(lang, 'ctrlRestart')],
+          ['M', t(lang, 'ctrlMute')],
+        ];
     document.getElementById('controlsGrid').innerHTML = ctrls
       .map(([k, lbl]) => `<div class="ctrl-item"><span>${lbl}</span><span class="ctrl-key">${k}</span></div>`)
       .join('');
@@ -43,11 +65,15 @@ export class OverlayUI {
     document.getElementById('btnResume').textContent = t(lang, 'btnResume');
     document.getElementById('btnPauseRestart').textContent = t(lang, 'btnRestart');
     document.getElementById('btnPauseMute').textContent = `${t(lang, 'btnMute')}: ${muted ? 'OFF' : 'ON'}`;
+    const touchBtn = document.getElementById('btnTouchTogglePause');
+    if (touchBtn) {
+      touchBtn.textContent = t(lang, this._touchMode ? 'touchToggleOn' : 'touchToggleOff');
+    }
     document.getElementById('btnPauseTitle').textContent = t(lang, 'btnTitle');
 
     document.getElementById('gameOverTitle').textContent = t(lang, 'gameOverTitle');
     document.getElementById('gameOverDesc').textContent = t(lang, 'gameOverDesc');
-    document.getElementById('btnGameOverRestart').textContent = `${t(lang, 'btnRestart')} [R]`;
+    document.getElementById('btnGameOverRestart').textContent = this._touchMode ? t(lang, 'btnRestart') : `${t(lang, 'btnRestart')} [R]`;
     document.getElementById('btnGameOverTitle').textContent = t(lang, 'btnTitle');
 
     document.getElementById('victoryTitle').textContent = t(lang, 'victoryTitle');

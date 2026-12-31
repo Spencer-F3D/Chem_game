@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.3.1**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`CollisionGrid` 三角網格物理、主畫面全螢幕鎖鼠、3 道主路關卡封印牆與 6 座答題金色捷徑門）。
+> 本專案現行版本：**v2.4.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`CollisionGrid` 三角網格物理、主畫面全螢幕鎖鼠、3 道主路關卡封印牆、6 座答題金色捷徑門，以及手機直屏／橫屏自適應虛擬搖桿與多點觸控支援）。
 > 舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 > 本文件為專案主操作手冊；若任務涉及 `3D模型/` 子工作區，須一併遵守 [`3D模型/AGENTS.md`](3D模型/AGENTS.md)。
 
@@ -39,7 +39,7 @@
 | 化學資料與關卡 | `src/data/chemistry.js`, `src/data/stages.js` | 67 化合物（23/27/17）、15 點叉圖、14 術語、`GIANT_IDS`；3 關教程與沙盒配置 |
 | 3D 引擎與物理 | `src/engine/AssetManager.js`, `WorldScene.js`, `Physics.js`, `CameraRig.js`, `Input.js`, `Audio.js` | GLTFLoader 與白盒模型、場景與特效、無 DOM 純數學碰撞、鏡頭、鍵鼠輸入、WebAudio 音效 |
 | 玩法邏輯 | `src/gameplay/Player.js`, `Enemy.js`, `QuizEngine.js`, `DotCrossEngine.js`, `GameState.js` | 移動／跳躍／衝刺／普攻／技能／大招、敵人 AI、純英文分類測驗、互動點叉圖、分數與存檔 |
-| PC UI 與樣式 | `src/ui/HudUI.js`, `OverlayUI.js`, `QuizModal.js`, `DotCrossModal.js`, `src/styles/main.css` | HUD、技能欄、頭頂血條、主畫面／暫停／結算、純英文化學彈窗 |
+| 跨裝置 UI 與樣式 | `src/ui/HudUI.js`, `OverlayUI.js`, `QuizModal.js`, `DotCrossModal.js`, `TouchControlsUI.js`, `src/styles/main.css` | HUD（含池化敵人血條）、技能欄、手機多點觸控虛擬搖桿與動作鈕、主畫面／暫停／結算、純英文化學彈窗與直橫屏 RWD |
 | 主迴圈整合 | `src/main.js` | 場景、物理、戰鬥、互動、UI 整合與 `window.__bqV2` QA hook |
 | 建置與守門 | `scripts/postbuild.mjs`, `scripts/verify.mjs` | 寫入 `site/version.json` 與 `.nojekyll`；全部自動化驗證 |
 | 3D 匯入資產 | `public/assets/models/manifest.json` | 未來已確認匯入的 `.glb` 清單（目前白盒預設為 `null`） |
@@ -68,7 +68,7 @@ npm run verify     # 執行全部自動化驗證
 
 **每次改動完工前必檢**：
 - [ ] `npm run build && npm run verify` 全數通過（0 failed）。
-- [ ] 若改動畫面／UI／3D 手感：已完成本機或無頭瀏覽器實測（零 console/pageerror、1280×720 無溢出重疊）。
+- [ ] 若改動畫面／UI／3D 手感：已完成本機或無頭瀏覽器實測（零 console/pageerror、1280×720 桌面與手機直橫屏視窗無溢出重疊）。
 - [ ] 若改動功能／修復：版本號已遞增並同步 `package.json`、`constants.js`、`index.html`、`README.md`、`AGENTS.md`、`PLAN.md`。
 - [ ] 明確 `git add <修改檔案>`（禁止 `git add .`），未動到 `3D模型/`，完成 `git commit` 與 `git push origin main`。
 - [ ] 若涉及網站程式改動：確認 GitHub Actions `Build & Deploy` 綠燈且線上站已更新。
