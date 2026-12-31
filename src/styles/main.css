@@ -374,6 +374,26 @@ body {
   border: 1px solid rgba(251, 191, 36, 0.3);
 }
 
+.ios-fs-tip {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.fullscreen-guard {
+  z-index: 60;
+  background: rgba(4, 8, 16, 0.88);
+}
+
+.fs-guard-card {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.fs-guard-card .btn-primary {
+  font-size: 15px;
+  padding: 13px 20px;
+}
+
 .title-card {
   width: min(680px, 95vw);
 }

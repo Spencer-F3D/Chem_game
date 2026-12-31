@@ -7,7 +7,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="application-version" content="2.4.0" />
+    <meta name="application-version" content="2.4.1" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>Bond Quest V2 — 3D Chemistry Action</title>
   </head>
   <body>
@@ -167,7 +168,7 @@
       <div id="titleCard" class="modal-card title-card">
         <div class="title-header">
           <div>
-            <div id="versionPill" class="version-pill mono">v2.4.0 · 3D MAP</div>
+            <div id="versionPill" class="version-pill mono">v2.4.1 · 3D MAP</div>
             <h1 id="titleHeading">BOND QUEST V2</h1>
             <p id="titleSub" class="subtitle">3D Chemistry Action Adventure</p>
           </div>
@@ -175,6 +176,7 @@
         </div>
 
         <div id="portraitTip" class="portrait-tip hidden"></div>
+        <div id="iosFullscreenTip" class="portrait-tip ios-fs-tip hidden"></div>
 
         <div class="title-actions">
           <button id="btnStartTutorial" class="btn-primary" type="button">Start Game</button>
@@ -279,6 +281,17 @@
               <button id="btnDcContinue" class="btn-primary hidden" type="button">Continue [Enter]</button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enforced Fullscreen Guard Overlay -->
+    <div id="fullscreenGuard" class="overlay-backdrop fullscreen-guard hidden" role="dialog" aria-modal="true">
+      <div class="modal-card compact-card fs-guard-card">
+        <h2 id="fsGuardTitle">FULLSCREEN REQUIRED</h2>
+        <p id="fsGuardDesc" class="muted">Play in fullscreen mode for the best experience. Tap below to continue.</p>
+        <div class="stack-btns">
+          <button id="btnEnterFullscreen" class="btn-primary" type="button">Enter Fullscreen &amp; Play</button>
         </div>
       </div>
     </div>

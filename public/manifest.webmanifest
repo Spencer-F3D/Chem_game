@@ -1,0 +1,12 @@
+{
+  "name": "Bond Quest V2",
+  "short_name": "Bond Quest",
+  "description": "3D Chemistry Bonding Action Adventure",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#070c17",
+  "theme_color": "#070c17"
+}

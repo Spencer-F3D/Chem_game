@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.4.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`CollisionGrid` 三角網格物理、主畫面全螢幕鎖鼠、3 道主路關卡封印牆、6 座答題金色捷徑門，以及手機直屏／橫屏自適應虛擬搖桿與多點觸控支援）。
+> 本專案現行版本：**v2.4.1**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`CollisionGrid` 三角網格物理、主畫面全螢幕鎖鼠、3 道主路關卡封印牆、6 座答題金色捷徑門、手機直屏／橫屏自適應虛擬搖桿與多點觸控，以及跨平台強制全螢幕防護）。
 > 舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 > 本文件為專案主操作手冊；若任務涉及 `3D模型/` 子工作區，須一併遵守 [`3D模型/AGENTS.md`](3D模型/AGENTS.md)。
 
@@ -37,7 +37,7 @@
 | 入口與組態 | `index.html`, `package.json`, `vite.config.js`, `.github/workflows/deploy.yml` | Vite 入口、版本號、建置輸出 `site/`、Pages CI |
 | 遊戲常數與外殼語言 | `src/config/constants.js`, `src/config/i18n.js` | 物理／戰鬥／鏡頭／計分參數；**僅 UI 外殼** EN/繁中字串 |
 | 化學資料與關卡 | `src/data/chemistry.js`, `src/data/stages.js` | 67 化合物（23/27/17）、15 點叉圖、14 術語、`GIANT_IDS`；3 關教程與沙盒配置 |
-| 3D 引擎與物理 | `src/engine/AssetManager.js`, `WorldScene.js`, `Physics.js`, `CameraRig.js`, `Input.js`, `Audio.js` | GLTFLoader 與白盒模型、場景與特效、無 DOM 純數學碰撞、鏡頭、鍵鼠輸入、WebAudio 音效 |
+| 3D 引擎與物理 | `src/engine/AssetManager.js`, `WorldScene.js`, `Physics.js`, `CameraRig.js`, `Input.js`, `Audio.js`, `Fullscreen.js` | GLTFLoader 與白盒模型、場景與特效、無 DOM 純數學碰撞、鏡頭、鍵鼠／觸控輸入、WebAudio 音效、跨平台全螢幕強制防護 |
 | 玩法邏輯 | `src/gameplay/Player.js`, `Enemy.js`, `QuizEngine.js`, `DotCrossEngine.js`, `GameState.js` | 移動／跳躍／衝刺／普攻／技能／大招、敵人 AI、純英文分類測驗、互動點叉圖、分數與存檔 |
 | 跨裝置 UI 與樣式 | `src/ui/HudUI.js`, `OverlayUI.js`, `QuizModal.js`, `DotCrossModal.js`, `TouchControlsUI.js`, `src/styles/main.css` | HUD（含池化敵人血條）、技能欄、手機多點觸控虛擬搖桿與動作鈕、主畫面／暫停／結算、純英文化學彈窗與直橫屏 RWD |
 | 主迴圈整合 | `src/main.js` | 場景、物理、戰鬥、互動、UI 整合與 `window.__bqV2` QA hook |

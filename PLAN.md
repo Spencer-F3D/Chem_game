@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.4.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.4.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -30,6 +30,9 @@
   - 新增 `src/ui/TouchControlsUI.js` 與 `#touchLookZone`：左下角類比虛擬搖桿（360° 移動＋死區）、空白區單指拖曳轉視角＋雙指捏合縮放鏡頭、右下角 5 鍵弧形動作群（普攻連擊圓點／長按跳躍／衝刺與技能冷卻遮罩／大招充能環），以及可點擊互動按鈕（`#interactPrompt` 改為 `<button>`），並支援暫停選單手動切換觸控模式。
   - 全面升級手機直屏（`<= 640px`）與橫屏（`height <= 520px`）RWD、`100dvh`、`viewport-fit=cover`、`env(safe-area-inset-*)`、可捲動 Modal、`DotCrossModal` 單雙欄切換與 `34px+` 觸控步進鈕；直屏自動放寬垂直 FOV 至 `68°` 並微幅拉遠鏡頭距離。
   - 行動端 WebGL 效能最佳化：觸控／小螢幕降載 `pixelRatio` 上限 `1.5` 與 `1024×1024` 陰影貼圖、共用火花與衝擊波幾何體、敵人頭頂血條改用 DOM 元素池複用（`translate3d`）取代每幀 `innerHTML` 重建。
+- **Phase 2A.3（`v2.4.1`）— 跨平台遊玩強制全螢幕防護與 PWA manifest**
+  - 新增 `src/engine/Fullscreen.js` 與 `public/manifest.webmanifest`（`display: "fullscreen"`）：所有開始／重開／繼續／沙盒／題目返回入口統一要求全螢幕（含 `navigationUI: 'hide'` 與 WebKit 前綴）。
+  - 遊玩中（`playing` / `quiz` / `dotcross`）若離開全螢幕且裝置支援 Fullscreen API，立即暫停並顯示 `#fullscreenGuard` 強制遮罩要求點擊重入全螢幕（保留答題進度）；針對系統不開放網頁 Fullscreen API 的 iPhone Safari，於標題頁顯示加入主畫面提示。
 
 ---
 

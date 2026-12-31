@@ -8,6 +8,7 @@ import { UI_STRINGS } from '../src/config/i18n.js';
 import { COMPOUNDS, DOTCROSS, GIANT_IDS, GLOSSARY } from '../src/data/chemistry.js';
 import { WORLD_MAP_LAYOUT } from '../src/data/stages.js';
 import { buildCollisionGrid, makeTriangle, resolveActorVsMesh, resolveActorVsSealWalls, resolveCameraAntiClip } from '../src/engine/CollisionGrid.js';
+import { isEffectivelyFullscreen, isFullscreenSupported, isStandaloneMode, shouldEnforceFullscreen } from '../src/engine/Fullscreen.js';
 import { InputManager } from '../src/engine/Input.js';
 import { clampToArena, raycastCameraDistance, resolveActorVsBoxes, resolveCircleVsCircle } from '../src/engine/Physics.js';
 import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
@@ -347,7 +348,27 @@ test('mobile touch: viewport-fit meta, touch DOM shell, analog joystick & Player
   assert.equal(input.isDown('Space'), false);
 });
 
-// 11. Version sync check
+// 11. Enforced fullscreen & PWA manifest checks
+test('fullscreen enforcement: manifest.webmanifest, guard modal, safe Node defaults', () => {
+  const manifestPath = path.join(ROOT, 'site', 'manifest.webmanifest');
+  assert.ok(existsSync(manifestPath), 'site/manifest.webmanifest missing');
+  const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  assert.equal(m.display, 'fullscreen');
+
+  const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('rel="manifest"'), 'index.html missing manifest link');
+  assert.ok(html.includes('id="fullscreenGuard"'), 'missing #fullscreenGuard overlay');
+  assert.ok(html.includes('id="btnEnterFullscreen"'), 'missing #btnEnterFullscreen button');
+  assert.ok(html.includes('id="iosFullscreenTip"'), 'missing #iosFullscreenTip element');
+
+  // Node environment safely reports unsupported & does not throw
+  assert.equal(isStandaloneMode(), false);
+  assert.equal(isFullscreenSupported(), false);
+  assert.equal(isEffectivelyFullscreen(), false);
+  assert.equal(shouldEnforceFullscreen(), false);
+});
+
+// 12. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));

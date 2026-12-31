@@ -6,6 +6,14 @@ import { ARENA_BLOCKS, SANDBOX_STATIONS, STAGE_BARRIERS, STAGES, WORLD_MAP_LAYOU
 import { AssetManager } from './engine/AssetManager.js';
 import { SoundFX } from './engine/Audio.js';
 import { CameraRig } from './engine/CameraRig.js';
+import {
+  isEffectivelyFullscreen,
+  isFullscreenSupported,
+  isStandaloneMode,
+  onFullscreenChange,
+  requestFullscreenSafe,
+  shouldEnforceFullscreen,
+} from './engine/Fullscreen.js';
 import { InputManager } from './engine/Input.js';
 import { resolveCircleVsCircle } from './engine/Physics.js';
 import { WorldScene } from './engine/WorldScene.js';
@@ -34,6 +42,12 @@ class BondQuestApp {
     this.dcModal = new DotCrossModal();
     this.touchUI = new TouchControlsUI(this.input, this.audio);
     this.currentNearest = null;
+    this.fullscreenBlocked = false;
+    this.fsGuardEl = document.getElementById('fullscreenGuard');
+    this.fsGuardTitleEl = document.getElementById('fsGuardTitle');
+    this.fsGuardDescEl = document.getElementById('fsGuardDesc');
+    this.btnEnterFs = document.getElementById('btnEnterFullscreen');
+    this.iosFsTipEl = document.getElementById('iosFullscreenTip');
 
     this.input.onTouchDetected = () => {
       this._syncTouchMode();
@@ -73,6 +87,13 @@ class BondQuestApp {
       camera: this.world.camera,
       worldLoaded: () => this.worldLoaded,
       isTouchMode: () => this.input.isTouchMode(),
+      fullscreenState: () => ({
+        supported: isFullscreenSupported(),
+        standalone: isStandaloneMode(),
+        active: isEffectivelyFullscreen(),
+        enforced: shouldEnforceFullscreen(),
+        blocked: this.fullscreenBlocked,
+      }),
       setTouchMode: (mode) => {
         this.input.setTouchModeOverride(mode);
         this._syncTouchMode();
@@ -174,44 +195,67 @@ class BondQuestApp {
       });
     }
 
+    // Fullscreen guard button: re-enter fullscreen & resume immediately
+    if (this.btnEnterFs) {
+      this.btnEnterFs.addEventListener('click', () => {
+        this.audio.click();
+        this._requestAndEnforceFullscreen({ lockOnSuccess: this.state.mode === 'playing' });
+      });
+    }
+
+    // Track fullscreen exit during active play (Android back/gesture, browser chrome, etc.)
+    onFullscreenChange(() => {
+      this.world.resize();
+      const activeMode = this.state.mode === 'playing' || this.state.mode === 'quiz' || this.state.mode === 'dotcross';
+      if (isEffectivelyFullscreen()) {
+        this._setFullscreenBlocked(false);
+      } else if (activeMode && shouldEnforceFullscreen()) {
+        this._setFullscreenBlocked(true);
+      }
+    });
+
     // Unlock WebAudio on first touch gesture (required on iOS Safari)
     window.addEventListener('pointerdown', () => {
       this.audio.ensureCtx();
     }, { once: true, passive: true });
 
-    document.getElementById('btnStartTutorial').addEventListener('click', () => {
+    const startWithFullscreen = (sandbox) => {
       this.audio.click();
-      // Immediately enter fullscreen (when supported) & lock pointer only on non-touch desktop
-      const el = document.documentElement;
-      if (!document.fullscreenElement && el.requestFullscreen) {
-        try {
-          const p = el.requestFullscreen();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch { /* ignore */ }
-      }
-      this.startRun(false);
+      this._requestAndEnforceFullscreen({ lockOnSuccess: true });
+      this.startRun(sandbox);
       if (!this.input.isTouchMode()) {
         this.input.lockPointer();
       }
+    };
+
+    document.getElementById('btnStartTutorial').addEventListener('click', () => {
+      startWithFullscreen(false);
     });
     const btnSandbox = document.getElementById('btnStartSandbox');
     if (btnSandbox) {
       btnSandbox.addEventListener('click', () => {
-        this.audio.click();
-        this.startRun(true);
+        startWithFullscreen(true);
       });
     }
 
-    document.getElementById('btnRestartHud').addEventListener('click', () => this.startRun(this.state.isSandbox));
-    document.getElementById('btnPauseRestart').addEventListener('click', () => this.startRun(this.state.isSandbox));
-    document.getElementById('btnGameOverRestart').addEventListener('click', () => this.startRun(this.state.isSandbox));
-    document.getElementById('btnPlayAgain').addEventListener('click', () => this.startRun(false));
-    document.getElementById('btnEnterSandbox').addEventListener('click', () => this.startRun(true));
+    document.getElementById('btnRestartHud').addEventListener('click', () => startWithFullscreen(this.state.isSandbox));
+    document.getElementById('btnPauseRestart').addEventListener('click', () => startWithFullscreen(this.state.isSandbox));
+    document.getElementById('btnGameOverRestart').addEventListener('click', () => startWithFullscreen(this.state.isSandbox));
+    document.getElementById('btnPlayAgain').addEventListener('click', () => startWithFullscreen(false));
+    document.getElementById('btnEnterSandbox').addEventListener('click', () => startWithFullscreen(true));
 
     document.getElementById('btnPauseHud').addEventListener('click', () => this.setPaused(true));
-    document.getElementById('btnResume').addEventListener('click', () => this.setPaused(false));
+    document.getElementById('btnResume').addEventListener('click', () => {
+      this.audio.click();
+      this._requestAndEnforceFullscreen({ lockOnSuccess: true });
+      this.setPaused(false);
+      if (!this.input.isTouchMode()) {
+        this.input.lockPointer();
+      }
+    });
 
     const backToTitle = () => {
+      this._setFullscreenBlocked(false);
       this.state.resetRun('title');
       this.input.setGameplayActive(false);
       this.touchUI.setVisible(false);
@@ -236,12 +280,51 @@ class BondQuestApp {
     });
   }
 
+  _requestAndEnforceFullscreen({ lockOnSuccess = false } = {}) {
+    if (!shouldEnforceFullscreen()) {
+      this._setFullscreenBlocked(false);
+      return;
+    }
+    if (isEffectivelyFullscreen()) {
+      this._setFullscreenBlocked(false);
+      if (lockOnSuccess && this.state.mode === 'playing' && !this.input.isTouchMode()) {
+        this.input.lockPointer();
+      }
+      return;
+    }
+    requestFullscreenSafe(document.documentElement).then((res) => {
+      const activeMode = this.state.mode === 'playing' || this.state.mode === 'quiz' || this.state.mode === 'dotcross';
+      if (res.ok || !res.supported || res.standalone) {
+        this._setFullscreenBlocked(false);
+        if (lockOnSuccess && this.state.mode === 'playing' && !this.input.isTouchMode()) {
+          this.input.lockPointer();
+        }
+      } else if (activeMode && shouldEnforceFullscreen()) {
+        this._setFullscreenBlocked(true);
+      }
+    });
+  }
+
+  _setFullscreenBlocked(blocked) {
+    this.fullscreenBlocked = !!blocked;
+    if (this.fsGuardEl) {
+      this.fsGuardEl.classList.toggle('hidden', !this.fullscreenBlocked);
+    }
+    if (this.fullscreenBlocked) {
+      this.input.setGameplayActive(false);
+      this.touchUI.setVisible(false);
+    } else if (this.state.mode === 'playing') {
+      this.input.setGameplayActive(true);
+      this.touchUI.setVisible(this.input.isTouchMode());
+    }
+  }
+
   _syncTouchMode() {
     const isTouch = this.input.isTouchMode();
     document.body.classList.toggle('is-touch', isTouch);
     this.hud.setTouchMode(isTouch);
     this.overlays.setTouchMode(isTouch);
-    this.touchUI.setVisible(isTouch && this.state.mode === 'playing');
+    this.touchUI.setVisible(isTouch && this.state.mode === 'playing' && !this.fullscreenBlocked);
     this._syncLanguage();
   }
 
@@ -249,6 +332,14 @@ class BondQuestApp {
     this.hud.applyLang(this.state.lang, this.state.muted);
     this.overlays.applyLang(this.state.lang, this.state.muted);
     this.touchUI.applyLang(this.state.lang);
+    if (this.fsGuardTitleEl) this.fsGuardTitleEl.textContent = t(this.state.lang, 'fsRequiredTitle');
+    if (this.fsGuardDescEl) this.fsGuardDescEl.textContent = t(this.state.lang, 'fsRequiredDesc');
+    if (this.btnEnterFs) this.btnEnterFs.textContent = t(this.state.lang, 'fsEnterBtn');
+    if (this.iosFsTipEl) {
+      this.iosFsTipEl.textContent = t(this.state.lang, 'iosFsTip');
+      const showIosTip = !isFullscreenSupported() && !isStandaloneMode();
+      this.iosFsTipEl.classList.toggle('hidden', !showIosTip);
+    }
   }
 
   _setupWorldEntities() {
@@ -400,14 +491,15 @@ class BondQuestApp {
 
     this.overlays.show(null);
     this.hud.setVisible(true);
-    this.input.setGameplayActive(true);
-    this.touchUI.setVisible(this.input.isTouchMode());
+    this.input.setGameplayActive(!this.fullscreenBlocked);
+    this.touchUI.setVisible(this.input.isTouchMode() && !this.fullscreenBlocked);
     this._updateInteractableVisuals();
   }
 
   setPaused(paused) {
     if (paused && this.state.mode === 'playing') {
       this.state.mode = 'paused';
+      this._setFullscreenBlocked(false);
       this.input.setGameplayActive(false);
       this.touchUI.setVisible(false);
       this.hud.updateEnemyBars([]);
@@ -415,8 +507,10 @@ class BondQuestApp {
     } else if (!paused && this.state.mode === 'paused') {
       this.state.mode = 'playing';
       this.overlays.show(null);
-      this.input.setGameplayActive(true);
-      this.touchUI.setVisible(this.input.isTouchMode());
+      if (!this.fullscreenBlocked) {
+        this.input.setGameplayActive(true);
+        this.touchUI.setVisible(this.input.isTouchMode());
+      }
     }
   }
 
@@ -511,8 +605,9 @@ class BondQuestApp {
         },
         onComplete: () => {
           this.state.mode = 'playing';
-          this.input.setGameplayActive(true);
-          this.touchUI.setVisible(this.input.isTouchMode());
+          this._requestAndEnforceFullscreen({ lockOnSuccess: true });
+          this.input.setGameplayActive(!this.fullscreenBlocked);
+          this.touchUI.setVisible(this.input.isTouchMode() && !this.fullscreenBlocked);
           if (item.kind === 'gold_portal') {
             if (!item.cleared) {
               item.cleared = true;
@@ -531,8 +626,9 @@ class BondQuestApp {
         },
         onCloseSandbox: () => {
           this.state.mode = 'playing';
-          this.input.setGameplayActive(true);
-          this.touchUI.setVisible(this.input.isTouchMode());
+          this._requestAndEnforceFullscreen({ lockOnSuccess: true });
+          this.input.setGameplayActive(!this.fullscreenBlocked);
+          this.touchUI.setVisible(this.input.isTouchMode() && !this.fullscreenBlocked);
         },
       });
     } else if (item.mode === 'dotcross') {
@@ -557,8 +653,9 @@ class BondQuestApp {
         },
         onComplete: () => {
           this.state.mode = 'playing';
-          this.input.setGameplayActive(true);
-          this.touchUI.setVisible(this.input.isTouchMode());
+          this._requestAndEnforceFullscreen({ lockOnSuccess: true });
+          this.input.setGameplayActive(!this.fullscreenBlocked);
+          this.touchUI.setVisible(this.input.isTouchMode() && !this.fullscreenBlocked);
           if (!this.state.isSandbox && !item.cleared) {
             item.cleared = true;
             this._onTutorialItemCleared(item.stageIndex);
@@ -566,8 +663,9 @@ class BondQuestApp {
         },
         onCloseSandbox: () => {
           this.state.mode = 'playing';
-          this.input.setGameplayActive(true);
-          this.touchUI.setVisible(this.input.isTouchMode());
+          this._requestAndEnforceFullscreen({ lockOnSuccess: true });
+          this.input.setGameplayActive(!this.fullscreenBlocked);
+          this.touchUI.setVisible(this.input.isTouchMode() && !this.fullscreenBlocked);
         },
       });
     }
@@ -611,6 +709,7 @@ class BondQuestApp {
         this.state.sandboxUnlocked = true;
         this.state.save();
         this.state.mode = 'victory';
+        this._setFullscreenBlocked(false);
         this.input.setGameplayActive(false);
         this.touchUI.setVisible(false);
         this.hud.updateEnemyBars([]);
@@ -633,7 +732,7 @@ class BondQuestApp {
       return;
     }
 
-    if (this.state.mode === 'playing') {
+    if (this.state.mode === 'playing' && !this.fullscreenBlocked) {
       if (this.hitstopTimer > 0) {
         this.hitstopTimer -= rawDt;
       } else {
@@ -808,6 +907,7 @@ class BondQuestApp {
         this.hud.spawnFloatingText(scr.x, scr.y, `-${strike.damage}`, '#f43f5e');
         if (this.player.hp <= 0) {
           this.state.mode = 'gameover';
+          this._setFullscreenBlocked(false);
           this.input.setGameplayActive(false);
           this.touchUI.setVisible(false);
           this.hud.updateEnemyBars([]);

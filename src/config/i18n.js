@@ -6,7 +6,7 @@ export const UI_STRINGS = {
   en: {
     gameTitle: 'BOND QUEST V2',
     gameSubtitle: '3D Chemistry Action Adventure',
-    versionBadge: 'v2.4.0 · 3D MAP',
+    versionBadge: 'v2.4.1 · 3D MAP',
     startTutorial: 'Start Game',
     openSandbox: 'Open-World Sandbox',
     controlsTitle: 'Controls',
@@ -96,11 +96,15 @@ export const UI_STRINGS = {
     touchLblSkill: 'SKILL',
     touchLblUlt: 'ULT',
     promptTapPrefix: 'TAP',
+    fsRequiredTitle: 'FULLSCREEN REQUIRED',
+    fsRequiredDesc: 'Fullscreen mode is required while playing. Tap below to enter fullscreen and continue.',
+    fsEnterBtn: 'Enter Fullscreen & Continue',
+    iosFsTip: 'For true fullscreen on iPhone Safari, tap Share → Add to Home Screen.',
   },
   zh: {
     gameTitle: '鍵界 BOND QUEST V2',
     gameSubtitle: '3D 化學鍵動作冒險遊戲',
-    versionBadge: 'v2.4.0 · 3D 立體地圖',
+    versionBadge: 'v2.4.1 · 3D 立體地圖',
     startTutorial: '開始遊戲',
     openSandbox: '直接進入大世界沙盒',
     controlsTitle: '操作',
@@ -190,6 +194,10 @@ export const UI_STRINGS = {
     touchLblSkill: '技能',
     touchLblUlt: '大招',
     promptTapPrefix: '點擊',
+    fsRequiredTitle: '需要全螢幕模式',
+    fsRequiredDesc: '遊玩期間必須保持全螢幕，請點擊下方按鈕繼續。',
+    fsEnterBtn: '進入全螢幕並繼續',
+    iosFsTip: 'iPhone Safari 不開放網頁全螢幕 API：請點「分享 → 加入主畫面」以真全螢幕遊玩。',
   },
 };
 
