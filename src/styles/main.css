@@ -394,6 +394,35 @@ body {
   padding: 13px 20px;
 }
 
+.rotate-icon {
+  width: 34px;
+  height: 54px;
+  margin: 0 auto 14px;
+  border: 3px solid var(--ionic);
+  border-radius: 7px;
+  position: relative;
+  animation: tiltLandscape 1.8s ease-in-out infinite;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+}
+
+.rotate-icon::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 10px;
+  height: 3px;
+  margin-left: -5px;
+  border-radius: 99px;
+  background: var(--ionic);
+}
+
+@keyframes tiltLandscape {
+  0%, 15% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
 .title-card {
   width: min(680px, 95vw);
 }

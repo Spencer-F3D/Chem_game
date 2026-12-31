@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.4.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.5.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -33,6 +33,10 @@
 - **Phase 2A.3（`v2.4.1`）— 跨平台遊玩強制全螢幕防護與 PWA manifest**
   - 新增 `src/engine/Fullscreen.js` 與 `public/manifest.webmanifest`（`display: "fullscreen"`）：所有開始／重開／繼續／沙盒／題目返回入口統一要求全螢幕（含 `navigationUI: 'hide'` 與 WebKit 前綴）。
   - 遊玩中（`playing` / `quiz` / `dotcross`）若離開全螢幕且裝置支援 Fullscreen API，立即暫停並顯示 `#fullscreenGuard` 強制遮罩要求點擊重入全螢幕（保留答題進度）；針對系統不開放網頁 Fullscreen API 的 iPhone Safari，於標題頁顯示加入主畫面提示。
+- **Phase 2A.4（`v2.5.0`）— 強制橫屏鎖定、防繞過封印牆與護邊轉角無縫接合**
+  - `manifest.webmanifest` 設為 `"orientation": "landscape"`；`Fullscreen.js` 新增 `lockLandscapeSafe()`、`isPortraitViewport()`、`onOrientationChange()`；觸控裝置處於直屏時自動以 `#fullscreenGuard`（附動態旋轉提示圖示）暫停並要求轉為橫屏與全螢幕。
+  - 全部主路出口封印牆重新對齊 `world.glb` 出口通道邊緣，增設 `seal-boss-approach`（共 4 道紅牆）、加寬至 `13.2–14.0m`／加高至 `9.2–10.2m`／厚度 `1.2m` 並加裝左右能量側翼牆；6 座金色捷徑門擴寬至 `6.8×6.8m` 覆蓋石柱與門楣；`resolveActorVsSealWalls` 升級掃掠防衝刺穿牆（`prevX/prevZ`），並加入未解鎖終點區彈回保險。
+  - `WorldScene._stitchTrimCorners()` 在載入 `world.glb` 後以單一 `InstancedMesh`（共用原生 `Solid_Trim` 材質）自動縫合所有平台邊緣護邊與轉角缺口。
 
 ---
 

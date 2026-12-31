@@ -1,4 +1,5 @@
-// Cross-platform Fullscreen helper (Desktop, Android Chrome, iPadOS, PWA standalone).
+// Cross-platform Fullscreen & Landscape Orientation helper
+// (Desktop, Android Chrome, iPadOS, PWA standalone).
 // Safe to import in Node unit tests (no top-level DOM access).
 
 export function isStandaloneMode() {
@@ -47,8 +48,39 @@ export function shouldEnforceFullscreen() {
   return isFullscreenSupported() && !isStandaloneMode();
 }
 
+export function isPortraitViewport() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const vv = window.visualViewport;
+    const w = (vv && vv.width) || window.innerWidth;
+    const h = (vv && vv.height) || window.innerHeight;
+    if (w > 0 && h > 0) return h > w;
+    return Boolean(window.matchMedia && window.matchMedia('(orientation: portrait)').matches);
+  } catch {
+    return false;
+  }
+}
+
+export async function lockLandscapeSafe() {
+  if (typeof screen === 'undefined' || !screen.orientation || typeof screen.orientation.lock !== 'function') {
+    return false;
+  }
+  try {
+    await screen.orientation.lock('landscape');
+    return true;
+  } catch {
+    try {
+      await screen.orientation.lock('landscape-primary');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
 export async function requestFullscreenSafe(target = null) {
   if (isStandaloneMode()) {
+    await lockLandscapeSafe();
     return { ok: true, supported: true, standalone: true };
   }
   if (typeof document === 'undefined') {
@@ -59,6 +91,7 @@ export async function requestFullscreenSafe(target = null) {
     return { ok: false, supported: false, standalone: false };
   }
   if (getFullscreenElement()) {
+    await lockLandscapeSafe();
     return { ok: true, supported: true, standalone: false };
   }
   if (!isFullscreenSupported()) {
@@ -79,7 +112,9 @@ export async function requestFullscreenSafe(target = null) {
     } else if (el.msRequestFullscreen) {
       await el.msRequestFullscreen();
     }
-    return { ok: Boolean(getFullscreenElement()), supported: true, standalone: false };
+    const ok = Boolean(getFullscreenElement());
+    if (ok) await lockLandscapeSafe();
+    return { ok, supported: true, standalone: false };
   } catch {
     return { ok: false, supported: true, standalone: false };
   }
@@ -96,5 +131,22 @@ export function onFullscreenChange(callback) {
   events.forEach((ev) => document.addEventListener(ev, callback));
   return () => {
     events.forEach((ev) => document.removeEventListener(ev, callback));
+  };
+}
+
+export function onOrientationChange(callback) {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('orientationchange', callback);
+  window.addEventListener('resize', callback);
+  const so = typeof screen !== 'undefined' ? screen.orientation : null;
+  if (so && typeof so.addEventListener === 'function') {
+    so.addEventListener('change', callback);
+  }
+  return () => {
+    window.removeEventListener('orientationchange', callback);
+    window.removeEventListener('resize', callback);
+    if (so && typeof so.removeEventListener === 'function') {
+      so.removeEventListener('change', callback);
+    }
   };
 }

@@ -262,21 +262,31 @@ test('world map asset: world.glb (glTF header), manifest.json, and CollisionGrid
   // World map layout sanity
   assert.ok(WORLD_MAP_LAYOUT.checkpoints.length >= 4);
   assert.equal(WORLD_MAP_LAYOUT.enemies.length, 21);
-  assert.equal(WORLD_MAP_LAYOUT.stageSealWalls.length, 3);
+  assert.equal(WORLD_MAP_LAYOUT.stageSealWalls.length, 4);
+  for (const sw of WORLD_MAP_LAYOUT.stageSealWalls) {
+    assert.ok(sw.width >= 13.0, `${sw.id} width ${sw.width} too narrow to seal corridor`);
+    assert.ok(sw.height >= 9.0, `${sw.id} height ${sw.height} too low`);
+    assert.ok(sw.thickness >= 1.0, `${sw.id} thickness ${sw.thickness} too thin`);
+    assert.ok((sw.wings ?? 0) >= 4.0, `${sw.id} missing L/R wing walls`);
+  }
   assert.equal(WORLD_MAP_LAYOUT.goldPortalGates.length, 6);
   for (const gp of WORLD_MAP_LAYOUT.goldPortalGates) {
     assert.ok(COMPOUNDS.some((c) => c.id === gp.compoundId), `gold portal ${gp.id} uses unknown compound ${gp.compoundId}`);
+    assert.ok(gp.width >= 6.5 && gp.height >= 6.5, `gold portal ${gp.id} seal must cover pillar edges & lintel`);
   }
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-1'));
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-2'));
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-3'));
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'chest-3'));
 
-  // Oriented seal wall blocking & unlock behavior
+  // Oriented seal wall blocking, swept anti-tunneling dash guard & unlock behavior
   const testSeal = [{ id: 's1', x: 0, y: 0, z: 0, nx: 1, nz: 0, width: 5, height: 4, thickness: 0.4, active: true }];
   const blockedActor = { x: 0.2, y: 0, z: 0 };
   assert.equal(resolveActorVsSealWalls(blockedActor, testSeal, 0.55, 1.65), true, 'active seal wall should push player out');
   assert.ok(blockedActor.x >= 0.74, `expected player pushed outside x>=0.75, got ${blockedActor.x}`);
+  const dashedActor = { x: -1.4, y: 0, z: 0 };
+  assert.equal(resolveActorVsSealWalls(dashedActor, testSeal, 0.55, 1.65, 1.4, 0), true, 'swept dash across seal wall must be blocked');
+  assert.ok(dashedActor.x >= 0.74, `swept dash should snap back to prev side x>=0.75, got ${dashedActor.x}`);
   testSeal[0].active = false;
   const openActor = { x: 0.2, y: 0, z: 0 };
   assert.equal(resolveActorVsSealWalls(openActor, testSeal, 0.55, 1.65), false, 'unlocked seal wall must not block');
@@ -348,16 +358,18 @@ test('mobile touch: viewport-fit meta, touch DOM shell, analog joystick & Player
   assert.equal(input.isDown('Space'), false);
 });
 
-// 11. Enforced fullscreen & PWA manifest checks
-test('fullscreen enforcement: manifest.webmanifest, guard modal, safe Node defaults', () => {
+// 11. Enforced fullscreen, landscape orientation & PWA manifest checks
+test('fullscreen enforcement: manifest.webmanifest landscape, guard modal, safe Node defaults', () => {
   const manifestPath = path.join(ROOT, 'site', 'manifest.webmanifest');
   assert.ok(existsSync(manifestPath), 'site/manifest.webmanifest missing');
   const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
   assert.equal(m.display, 'fullscreen');
+  assert.equal(m.orientation, 'landscape');
 
   const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('rel="manifest"'), 'index.html missing manifest link');
   assert.ok(html.includes('id="fullscreenGuard"'), 'missing #fullscreenGuard overlay');
+  assert.ok(html.includes('id="fsGuardIcon"'), 'missing #fsGuardIcon rotate graphic');
   assert.ok(html.includes('id="btnEnterFullscreen"'), 'missing #btnEnterFullscreen button');
   assert.ok(html.includes('id="iosFullscreenTip"'), 'missing #iosFullscreenTip element');
 

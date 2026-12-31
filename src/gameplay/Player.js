@@ -194,6 +194,8 @@ export class Player {
 
     // Integrate & collide
     const wasGrounded = this.grounded;
+    const prevX = this.x;
+    const prevZ = this.z;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.z += this.vz * dt;
@@ -203,7 +205,7 @@ export class Player {
       : resolveActorVsBoxes(this, colliders, PHYSICS.playerRadius, PHYSICS.playerHeight, 0.28);
     this.grounded = col.grounded;
     if (sealWalls && sealWalls.length > 0) {
-      resolveActorVsSealWalls(this, sealWalls, PHYSICS.playerRadius, PHYSICS.playerHeight);
+      resolveActorVsSealWalls(this, sealWalls, PHYSICS.playerRadius, PHYSICS.playerHeight, prevX, prevZ);
     }
     if (!collisionGrid) {
       clampToArena(this, PHYSICS.arenaBounds, PHYSICS.playerRadius);

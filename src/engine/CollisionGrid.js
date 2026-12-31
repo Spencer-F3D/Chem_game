@@ -255,9 +255,18 @@ export function resolveActorVsMesh(actor, grid, radius = 0.55, height = 1.65, st
   return { grounded, groundY: grounded ? bestGroundY : -Infinity };
 }
 
-// Oriented energy-seal barrier solver (zero-conflict sliding pushback for stage exits & gold portals).
-export function resolveActorVsSealWalls(actor, seals, radius = 0.55, height = 1.65) {
+// Oriented energy-seal barrier solver (zero-conflict sliding pushback + swept anti-tunneling
+// for stage exits & gold portals so dashes or frame spikes can never clip through).
+export function resolveActorVsSealWalls(
+  actor,
+  seals,
+  radius = 0.55,
+  height = 1.65,
+  prevX = null,
+  prevZ = null,
+) {
   let blocked = false;
+  const hasPrev = Number.isFinite(prevX) && Number.isFinite(prevZ);
   for (let i = 0; i < seals.length; i++) {
     const s = seals[i];
     if (!s.active) continue;
@@ -272,15 +281,35 @@ export function resolveActorVsSealWalls(actor, seals, radius = 0.55, height = 1.
     const tz = nx;
     const halfW = (s.width ?? 5.0) * 0.5;
     const halfT = (s.thickness ?? 0.35) * 0.5 + radius;
+    const spanPad = halfW + radius * 0.85;
 
     const dx = actor.x - s.x;
     const dz = actor.z - s.z;
     const localT = dx * tx + dz * tz;
     const localN = dx * nx + dz * nz;
 
-    if (Math.abs(localT) <= halfW + radius * 0.6 && Math.abs(localN) < halfT) {
-      const sign = localN >= 0 ? 1 : -1;
-      const push = halfT - Math.abs(localN);
+    // Swept crossing check (blocks high-speed dashes from tunneling across plane)
+    if (hasPrev) {
+      const pdx = prevX - s.x;
+      const pdz = prevZ - s.z;
+      const prevN = pdx * nx + pdz * nz;
+      const prevT = pdx * tx + pdz * tz;
+      const crossed = (prevN > 0 && localN < 0) || (prevN < 0 && localN > 0);
+      if (crossed && (Math.abs(localT) <= spanPad || Math.abs(prevT) <= spanPad)) {
+        const sign = prevN >= 0 ? 1 : -1;
+        const clampedT = Math.max(-halfW, Math.min(halfW, localT));
+        actor.x = s.x + tx * clampedT + nx * sign * halfT;
+        actor.z = s.z + tz * clampedT + nz * sign * halfT;
+        blocked = true;
+        continue;
+      }
+    }
+
+    if (Math.abs(localT) <= spanPad && Math.abs(localN) < halfT) {
+      const sign = hasPrev
+        ? (((prevX - s.x) * nx + (prevZ - s.z) * nz) >= 0 ? 1 : -1)
+        : (localN >= 0 ? 1 : -1);
+      const push = halfT - localN * sign;
       actor.x += nx * sign * push;
       actor.z += nz * sign * push;
       blocked = true;

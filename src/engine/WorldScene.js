@@ -127,12 +127,16 @@ export class WorldScene {
     this.scene.background = new THREE.Color(0x0d1526);
     this.scene.fog = new THREE.FogExp2(0x0d1526, 0.0028);
 
+    let trimMesh = null;
+    let stairTrimMesh = null;
     gltfScene.traverse((obj) => {
       if (!obj.isMesh) return;
       if (obj.name.startsWith('COL_')) {
         obj.visible = false;
         return;
       }
+      if (obj.name === 'Visual_Solid_Trim') trimMesh = obj;
+      if (obj.name === 'Visual_Solid_StairTrim') stairTrimMesh = obj;
       obj.castShadow = true;
       obj.receiveShadow = true;
       if (obj.material) {
@@ -146,6 +150,191 @@ export class WorldScene {
     });
 
     this.worldModelGroup.add(gltfScene);
+    gltfScene.updateMatrixWorld(true);
+    if (trimMesh) {
+      this._stitchTrimCorners(trimMesh, stairTrimMesh);
+    }
+  }
+
+  // Seal open corner gaps between dark slate curb/trim bars (Visual_Solid_Trim)
+  // without altering the source world.glb or 3D模型/ workspace.
+  _stitchTrimCorners(trimMesh, stairTrimMesh = null) {
+    const extractComponents = (mesh) => {
+      const geo = mesh?.geometry;
+      const pos = geo?.attributes?.position;
+      if (!pos) return [];
+      const idx = geo.index;
+      const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+      const va = new THREE.Vector3();
+      const vb = new THREE.Vector3();
+      const vc = new THREE.Vector3();
+      const parent = new Map();
+      const find = (a) => {
+        while (parent.get(a) !== a) {
+          parent.set(a, parent.get(parent.get(a)));
+          a = parent.get(a);
+        }
+        return a;
+      };
+      const union = (a, b) => {
+        const ra = find(a);
+        const rb = find(b);
+        if (ra !== rb) parent.set(ra, rb);
+      };
+      const key = (v) => `${Math.round(v.x * 50)},${Math.round(v.y * 50)},${Math.round(v.z * 50)}`;
+
+      const tris = [];
+      for (let i = 0; i < triCount; i++) {
+        const i0 = idx ? idx.getX(i * 3) : i * 3;
+        const i1 = idx ? idx.getX(i * 3 + 1) : i * 3 + 1;
+        const i2 = idx ? idx.getX(i * 3 + 2) : i * 3 + 2;
+        va.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+        vb.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+        vc.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+        const pts = [[va.x, va.y, va.z], [vb.x, vb.y, vb.z], [vc.x, vc.y, vc.z]];
+        const ks = [key(va), key(vb), key(vc)];
+        for (const k of ks) if (!parent.has(k)) parent.set(k, k);
+        union(ks[0], ks[1]);
+        union(ks[1], ks[2]);
+        tris.push({ pts, rootKey: ks[0] });
+      }
+
+      const compMap = new Map();
+      for (const t of tris) {
+        const r = find(t.rootKey);
+        if (!compMap.has(r)) compMap.set(r, []);
+        compMap.get(r).push(...t.pts);
+      }
+
+      const segs = [];
+      for (const pts of compMap.values()) {
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+          if (pts[i][1] < minY) minY = pts[i][1];
+          if (pts[i][1] > maxY) maxY = pts[i][1];
+        }
+        const h = maxY - minY;
+        // Pick extreme XZ vertices at top surface
+        let p1 = pts[0];
+        let p2 = pts[0];
+        let bestD = -1;
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][2] - pts[j][2]);
+            if (d > bestD) {
+              bestD = d;
+              p1 = pts[i];
+              p2 = pts[j];
+            }
+          }
+        }
+        segs.push({ minY, maxY, h, p1, p2, len: bestD });
+      }
+      return segs;
+    };
+
+    const trimSegs = extractComponents(trimMesh);
+    const flatCurbs = trimSegs.filter((s) => s.h > 0.06 && s.h <= 0.25 && s.len > 0.25);
+    const tallRails = [
+      ...trimSegs.filter((s) => s.h > 0.25 && s.h < 6.0),
+      ...(stairTrimMesh ? extractComponents(stairTrimMesh) : []),
+    ];
+
+    const bridgeSpecs = [];
+    const seen = new Set();
+
+    const addBridge = (a, b, minY, maxY, thickness = 0.44) => {
+      const mx = (a[0] + b[0]) * 0.5;
+      const mz = (a[2] + b[2]) * 0.5;
+      const my = (minY + maxY) * 0.5;
+      const k = `${Math.round(mx * 4)},${Math.round(my * 4)},${Math.round(mz * 4)}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      const dx = b[0] - a[0];
+      const dz = b[2] - a[2];
+      const dist = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dz, dx);
+      bridgeSpecs.push({
+        x: mx,
+        y: my,
+        z: mz,
+        len: Math.max(thickness, dist + thickness * 0.95),
+        h: Math.max(0.11, maxY - minY),
+        depth: thickness,
+        yaw,
+      });
+    };
+
+    // 1. Stitch every flat curb-to-curb corner gap (<= 1.25m on same platform level)
+    for (let i = 0; i < flatCurbs.length; i++) {
+      const a = flatCurbs[i];
+      for (let j = i + 1; j < flatCurbs.length; j++) {
+        const b = flatCurbs[j];
+        if (Math.abs(a.minY - b.minY) > 0.25) continue;
+        for (const pa of [a.p1, a.p2]) {
+          for (const pb of [b.p1, b.p2]) {
+            const d = Math.hypot(pa[0] - pb[0], pa[2] - pb[2]);
+            if (d > 0.02 && d <= 1.25) {
+              addBridge(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), 0.44);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Stitch corner seams between flat curbs and adjacent side rails / stair trims
+    for (const rail of tallRails) {
+      for (const pr of [rail.p1, rail.p2]) {
+        for (const curb of flatCurbs) {
+          if (Math.abs(curb.minY - rail.minY) > 0.85 && Math.abs(curb.maxY - rail.maxY) > 0.85) continue;
+          for (const pc of [curb.p1, curb.p2]) {
+            const d = Math.hypot(pc[0] - pr[0], pc[2] - pr[2]);
+            if (d > 0.02 && d <= 1.25) {
+              const capTop = rail.maxY - curb.maxY <= 0.85 ? Math.max(curb.maxY, rail.maxY) : curb.maxY;
+              addBridge(pc, pr, Math.min(curb.minY, rail.minY), capTop, 0.46);
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Cap every open tall-rail endpoint where two dark edge segments meet at an angle
+    for (let i = 0; i < tallRails.length; i++) {
+      const a = tallRails[i];
+      for (let j = i + 1; j < tallRails.length; j++) {
+        const b = tallRails[j];
+        if (Math.abs(a.maxY - b.maxY) > 0.6) continue;
+        for (const pa of [a.p1, a.p2]) {
+          for (const pb of [b.p1, b.p2]) {
+            const d = Math.hypot(pa[0] - pb[0], pa[2] - pb[2]);
+            if (d > 0.02 && d <= 1.25) {
+              addBridge(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), 0.48);
+            }
+          }
+        }
+      }
+    }
+
+    if (bridgeSpecs.length === 0) return;
+    const mat = Array.isArray(trimMesh.material) ? trimMesh.material[0] : trimMesh.material;
+    const unitGeo = new THREE.BoxGeometry(1, 1, 1);
+    const inst = new THREE.InstancedMesh(unitGeo, mat, bridgeSpecs.length);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < bridgeSpecs.length; i++) {
+      const sp = bridgeSpecs[i];
+      dummy.position.set(sp.x, sp.y, sp.z);
+      dummy.rotation.set(0, -sp.yaw, 0);
+      dummy.scale.set(sp.len, sp.h, sp.depth);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    inst.name = 'Trim_Corner_Stitch';
+    this.worldModelGroup.add(inst);
+    this.trimStitchCount = bridgeSpecs.length;
   }
 
   buildWhiteboxGeometry(blocks, barrierDefs) {

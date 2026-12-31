@@ -9,8 +9,11 @@ import { CameraRig } from './engine/CameraRig.js';
 import {
   isEffectivelyFullscreen,
   isFullscreenSupported,
+  isPortraitViewport,
   isStandaloneMode,
+  lockLandscapeSafe,
   onFullscreenChange,
+  onOrientationChange,
   requestFullscreenSafe,
   shouldEnforceFullscreen,
 } from './engine/Fullscreen.js';
@@ -44,6 +47,7 @@ class BondQuestApp {
     this.currentNearest = null;
     this.fullscreenBlocked = false;
     this.fsGuardEl = document.getElementById('fullscreenGuard');
+    this.fsGuardIconEl = document.getElementById('fsGuardIcon');
     this.fsGuardTitleEl = document.getElementById('fsGuardTitle');
     this.fsGuardDescEl = document.getElementById('fsGuardDesc');
     this.btnEnterFs = document.getElementById('btnEnterFullscreen');
@@ -92,8 +96,10 @@ class BondQuestApp {
         standalone: isStandaloneMode(),
         active: isEffectivelyFullscreen(),
         enforced: shouldEnforceFullscreen(),
+        portrait: isPortraitViewport(),
         blocked: this.fullscreenBlocked,
       }),
+      trimStitchCount: () => this.world.trimStitchCount || 0,
       setTouchMode: (mode) => {
         this.input.setTouchModeOverride(mode);
         this._syncTouchMode();
@@ -203,16 +209,13 @@ class BondQuestApp {
       });
     }
 
-    // Track fullscreen exit during active play (Android back/gesture, browser chrome, etc.)
-    onFullscreenChange(() => {
+    // Track fullscreen exit AND orientation change during active play
+    const syncGuards = () => {
       this.world.resize();
-      const activeMode = this.state.mode === 'playing' || this.state.mode === 'quiz' || this.state.mode === 'dotcross';
-      if (isEffectivelyFullscreen()) {
-        this._setFullscreenBlocked(false);
-      } else if (activeMode && shouldEnforceFullscreen()) {
-        this._setFullscreenBlocked(true);
-      }
-    });
+      this._evaluateGuards();
+    };
+    onFullscreenChange(syncGuards);
+    onOrientationChange(syncGuards);
 
     // Unlock WebAudio on first touch gesture (required on iOS Safari)
     window.addEventListener('pointerdown', () => {
@@ -280,27 +283,59 @@ class BondQuestApp {
     });
   }
 
-  _requestAndEnforceFullscreen({ lockOnSuccess = false } = {}) {
-    if (!shouldEnforceFullscreen()) {
+  _evaluateGuards() {
+    const activeMode = this.state.mode === 'playing' || this.state.mode === 'quiz' || this.state.mode === 'dotcross';
+    if (!activeMode) {
       this._setFullscreenBlocked(false);
       return;
     }
+    const needsFs = shouldEnforceFullscreen() && !isEffectivelyFullscreen();
+    const needsLandscape = this.input.isTouchMode() && isPortraitViewport();
+
+    if (this.fsGuardIconEl) {
+      this.fsGuardIconEl.classList.toggle('hidden', !needsLandscape);
+    }
+    const lang = this.state.lang;
+    if (needsFs && needsLandscape) {
+      if (this.fsGuardTitleEl) this.fsGuardTitleEl.textContent = t(lang, 'fsAndRotateTitle');
+      if (this.fsGuardDescEl) this.fsGuardDescEl.textContent = t(lang, 'fsAndRotateDesc');
+    } else if (needsLandscape) {
+      if (this.fsGuardTitleEl) this.fsGuardTitleEl.textContent = t(lang, 'rotateTitle');
+      if (this.fsGuardDescEl) this.fsGuardDescEl.textContent = t(lang, 'rotateDesc');
+    } else {
+      if (this.fsGuardTitleEl) this.fsGuardTitleEl.textContent = t(lang, 'fsRequiredTitle');
+      if (this.fsGuardDescEl) this.fsGuardDescEl.textContent = t(lang, 'fsRequiredDesc');
+    }
+    if (this.btnEnterFs) {
+      this.btnEnterFs.textContent = t(lang, 'fsEnterBtn');
+      this.btnEnterFs.classList.toggle('hidden', !needsFs && !isFullscreenSupported());
+    }
+    this._setFullscreenBlocked(needsFs || needsLandscape);
+  }
+
+  _requestAndEnforceFullscreen({ lockOnSuccess = false } = {}) {
+    if (this.input.isTouchMode()) {
+      lockLandscapeSafe();
+    }
+    if (!shouldEnforceFullscreen()) {
+      this._evaluateGuards();
+      return;
+    }
     if (isEffectivelyFullscreen()) {
-      this._setFullscreenBlocked(false);
-      if (lockOnSuccess && this.state.mode === 'playing' && !this.input.isTouchMode()) {
+      lockLandscapeSafe();
+      this._evaluateGuards();
+      if (!this.fullscreenBlocked && lockOnSuccess && this.state.mode === 'playing' && !this.input.isTouchMode()) {
         this.input.lockPointer();
       }
       return;
     }
     requestFullscreenSafe(document.documentElement).then((res) => {
-      const activeMode = this.state.mode === 'playing' || this.state.mode === 'quiz' || this.state.mode === 'dotcross';
-      if (res.ok || !res.supported || res.standalone) {
-        this._setFullscreenBlocked(false);
-        if (lockOnSuccess && this.state.mode === 'playing' && !this.input.isTouchMode()) {
-          this.input.lockPointer();
-        }
-      } else if (activeMode && shouldEnforceFullscreen()) {
-        this._setFullscreenBlocked(true);
+      if (res.ok && this.input.isTouchMode()) {
+        lockLandscapeSafe();
+      }
+      this._evaluateGuards();
+      if (!this.fullscreenBlocked && lockOnSuccess && this.state.mode === 'playing' && !this.input.isTouchMode()) {
+        this.input.lockPointer();
       }
     });
   }
@@ -335,6 +370,7 @@ class BondQuestApp {
     if (this.fsGuardTitleEl) this.fsGuardTitleEl.textContent = t(this.state.lang, 'fsRequiredTitle');
     if (this.fsGuardDescEl) this.fsGuardDescEl.textContent = t(this.state.lang, 'fsRequiredDesc');
     if (this.btnEnterFs) this.btnEnterFs.textContent = t(this.state.lang, 'fsEnterBtn');
+    if (this.fullscreenBlocked) this._evaluateGuards();
     if (this.iosFsTipEl) {
       this.iosFsTipEl.textContent = t(this.state.lang, 'iosFsTip');
       const showIosTip = !isFullscreenSupported() && !isStandaloneMode();
@@ -369,8 +405,9 @@ class BondQuestApp {
         });
       });
 
-      // Stage main-path exit seal walls (locked until enemies defeated + quiz/chest cleared)
+      // Stage main-path exit seal walls + L/R side wing walls (locked until enemies defeated + quiz/chest cleared)
       (WORLD_MAP_LAYOUT.stageSealWalls || []).forEach((sw) => {
+        const active = !this.state.isSandbox;
         const vis = this.assets.createSealWallVisual({
           width: sw.width,
           height: sw.height,
@@ -379,10 +416,46 @@ class BondQuestApp {
         });
         vis.root.position.set(sw.x, sw.y, sw.z);
         vis.root.rotation.y = Math.atan2(sw.nx, sw.nz);
-        const active = !this.state.isSandbox;
         vis.root.visible = active;
         this.world.dynamicGroup.add(vis.root);
         this.sealWalls.push({ ...sw, kind: 'stage_seal', active, visual: vis });
+
+        // Add perpendicular side wing walls hugging both edges of the exit corridor
+        if (sw.wings && sw.wings > 0) {
+          const tx = -sw.nz;
+          const tz = sw.nx;
+          const hw = sw.width * 0.5;
+          for (const side of [-1, 1]) {
+            const wingW = sw.wings;
+            const wx = sw.x + tx * hw * side;
+            const wz = sw.z + tz * hw * side;
+            const wVis = this.assets.createSealWallVisual({
+              width: wingW,
+              height: sw.height,
+              color: sw.color ?? 0xf43f5e,
+              opacity: 0.24,
+            });
+            wVis.root.position.set(wx, sw.y, wz);
+            wVis.root.rotation.y = Math.atan2(tx * side, tz * side);
+            wVis.root.visible = active;
+            this.world.dynamicGroup.add(wVis.root);
+            this.sealWalls.push({
+              id: `${sw.id}-wing-${side < 0 ? 'l' : 'r'}`,
+              stageIndex: sw.stageIndex,
+              x: wx,
+              y: sw.y,
+              z: wz,
+              nx: tx * side,
+              nz: tz * side,
+              width: wingW,
+              height: sw.height,
+              thickness: 1.0,
+              kind: 'stage_seal',
+              active,
+              visual: wVis,
+            });
+          }
+        }
       });
 
       // All 6 amber-gold shortcut portals (require answering a pure-English classification question)
@@ -805,6 +878,21 @@ class BondQuestApp {
 
     // Checkpoints & natural fall respawn (world.glb)
     if (this.worldLoaded) {
+      // Hard anti-skip guard: cannot enter Summit Goal while Stage 3 seal is still active
+      if (!this.state.isSandbox) {
+        const summitLocked = this.sealWalls.some((s) => s.id === 'seal-boss-summit' && s.active);
+        if (summitLocked && this.player.y >= 23.6 && this.player.x < -10.5 && this.player.z < -27.5) {
+          const cp = this.currentCheckpoint || WORLD_MAP_LAYOUT.checkpoints[0];
+          this.player.x = cp.x;
+          this.player.y = cp.y + 0.25;
+          this.player.z = cp.z;
+          this.player.vx = 0;
+          this.player.vy = 0;
+          this.player.vz = 0;
+          this.player.syncMesh();
+          this.hud.showBanner(t(this.state.lang, 'lockedGateHint'), 2.2);
+        }
+      }
       for (const cp of WORLD_MAP_LAYOUT.checkpoints) {
         if (this.player.y < cp.minY || this.player.y > cp.maxY) continue;
         const d = Math.hypot(this.player.x - cp.x, this.player.z - cp.z);
