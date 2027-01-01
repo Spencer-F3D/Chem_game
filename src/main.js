@@ -6,6 +6,7 @@ import { ARENA_BLOCKS, SANDBOX_STATIONS, STAGE_BARRIERS, STAGES, WORLD_MAP_LAYOU
 import { AssetManager } from './engine/AssetManager.js';
 import { SoundFX } from './engine/Audio.js';
 import { CameraRig } from './engine/CameraRig.js';
+import { isPointInArena } from './engine/EnvironmentArt.js';
 import {
   isEffectivelyFullscreen,
   isFullscreenSupported,
@@ -100,6 +101,15 @@ class BondQuestApp {
         blocked: this.fullscreenBlocked,
       }),
       trimStitchCount: () => this.world.trimStitchCount || 0,
+      setCorridorFog: (val) => {
+        this.world.atmoUniforms.uInCorridor.value = val;
+        this.world.atmoUniforms.uPlayerPos.value.set(this.player.x, this.player.y, this.player.z);
+        if (this.world.corridorMistVeil) {
+          this.world.corridorMistVeil.position.set(this.player.x, this.player.y, this.player.z);
+          this.world.corridorMistVeil.visible = val > 0.01;
+        }
+      },
+      inCorridor: () => this.world.atmoUniforms.uInCorridor.value,
       setTouchMode: (mode) => {
         this.input.setTouchModeOverride(mode);
         this._syncTouchMode();
@@ -800,6 +810,7 @@ class BondQuestApp {
 
     if (this.state.mode === 'title') {
       this.cameraRig.updateTitleOrbit(rawDt);
+      this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, 0.0, rawDt);
       this.world.updateFX(rawDt);
       this.world.render();
       requestAnimationFrame((n) => this._loop(n));
@@ -1036,6 +1047,10 @@ class BondQuestApp {
     }
 
     this.cameraRig.update(dt, this.player, look, this.allColliders, this.collisionGrid);
+
+    // Update immersive corridor mist shroud: clear inside arenas, total shroud in corridors!
+    const inCorrTarget = this.worldLoaded && !isPointInArena(this.player.x, this.player.y, this.player.z) ? 1.0 : 0.0;
+    this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, inCorrTarget, dt);
 
     // Project alive enemy HP bars (damaged enemies or bosses within range)
     const vv = window.visualViewport;

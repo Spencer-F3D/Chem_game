@@ -5,6 +5,7 @@ import {
   buildEnvironmentProps,
   createAtmosphereUniforms,
   createCloudSea,
+  createCorridorMistVeil,
   createFloorGuideStrips,
   createSkyDome,
   createStoneTextures,
@@ -64,6 +65,9 @@ export class WorldScene {
 
     this.cloudSea = createCloudSea(this.atmoUniforms);
     this.scene.add(this.cloudSea);
+
+    this.corridorMistVeil = createCorridorMistVeil(this.atmoUniforms);
+    this.scene.add(this.corridorMistVeil);
 
     this.envPropsGroup = new THREE.Group();
     this.scene.add(this.envPropsGroup);
@@ -159,7 +163,13 @@ export class WorldScene {
 
     const stoneTex = createStoneTextures();
     const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    [stoneTex.floor.map, stoneTex.floor.roughnessMap, stoneTex.jumpMap, stoneTex.checkpointMap].forEach((tx) => {
+    [
+      stoneTex.floor.map, stoneTex.floor.normalMap, stoneTex.floor.roughnessMap,
+      stoneTex.trim.map, stoneTex.trim.normalMap, stoneTex.trim.roughnessMap,
+      stoneTex.cliff.map, stoneTex.cliff.normalMap, stoneTex.cliff.roughnessMap,
+      stoneTex.jump.map, stoneTex.jump.normalMap, stoneTex.jump.roughnessMap,
+      stoneTex.checkpointMap,
+    ].forEach((tx) => {
       if (tx) tx.anisotropy = maxAniso;
     });
 
@@ -167,69 +177,105 @@ export class WorldScene {
       color: 0xffffff,
       map: stoneTex.floor.map,
       roughnessMap: stoneTex.floor.roughnessMap,
-      roughness: 0.86,
-      metalness: 0.04,
+      roughness: 0.88,
+      metalness: 0.03,
     });
-    applyZonedAtmosphereFog(floorMat, this.atmoUniforms, { isFloor: true, fogScale: 0.88 });
+    applyZonedAtmosphereFog(floorMat, this.atmoUniforms, {
+      isFloor: true,
+      worldPlanarStone: true,
+      stoneRepeat: 0.28,
+      fogScale: 0.88,
+    });
 
     const sideMat = new THREE.MeshStandardMaterial({
-      color: 0x6f8394,
-      roughness: 0.84,
-      metalness: 0.06,
+      color: 0xd4dcdf,
+      map: stoneTex.cliff.map,
+      roughnessMap: stoneTex.cliff.roughnessMap,
+      roughness: 0.90,
+      metalness: 0.04,
     });
-    applyZonedAtmosphereFog(sideMat, this.atmoUniforms, { fogScale: 0.96 });
+    applyZonedAtmosphereFog(sideMat, this.atmoUniforms, {
+      worldPlanarStone: true,
+      stoneRepeat: 0.22,
+      fogScale: 0.96,
+    });
 
     const trimMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4a5c,
-      roughness: 0.72,
-      metalness: 0.14,
-    });
-    applyZonedAtmosphereFog(trimMat, this.atmoUniforms, { fogScale: 0.92 });
-
-    const stairTrimMat = new THREE.MeshStandardMaterial({
-      color: 0x435365,
-      roughness: 0.72,
-      metalness: 0.15,
-    });
-    applyZonedAtmosphereFog(stairTrimMat, this.atmoUniforms, { fogScale: 0.92 });
-
-    const pillarMat = new THREE.MeshStandardMaterial({
-      color: 0x8998a3,
+      color: 0xffffff,
+      map: stoneTex.trim.map,
+      roughnessMap: stoneTex.trim.roughnessMap,
       roughness: 0.82,
       metalness: 0.08,
     });
-    applyZonedAtmosphereFog(pillarMat, this.atmoUniforms, { fogScale: 0.94 });
+    applyZonedAtmosphereFog(trimMat, this.atmoUniforms, {
+      worldPlanarStone: true,
+      stoneRepeat: 0.42,
+      fogScale: 0.92,
+    });
+
+    const stairTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xf0f4f5,
+      map: stoneTex.trim.map,
+      roughnessMap: stoneTex.trim.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.08,
+    });
+    applyZonedAtmosphereFog(stairTrimMat, this.atmoUniforms, {
+      worldPlanarStone: true,
+      stoneRepeat: 0.42,
+      fogScale: 0.92,
+    });
+
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: 0xe6eaea,
+      map: stoneTex.cliff.map,
+      roughnessMap: stoneTex.cliff.roughnessMap,
+      roughness: 0.86,
+      metalness: 0.05,
+    });
+    applyZonedAtmosphereFog(pillarMat, this.atmoUniforms, {
+      worldPlanarStone: true,
+      stoneRepeat: 0.24,
+      fogScale: 0.94,
+    });
 
     const jumpPadMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: stoneTex.jumpMap,
-      roughness: 0.74,
-      metalness: 0.08,
+      map: stoneTex.jump.map,
+      roughnessMap: stoneTex.jump.roughnessMap,
+      roughness: 0.80,
+      metalness: 0.06,
     });
     applyZonedAtmosphereFog(jumpPadMat, this.atmoUniforms, { fogScale: 0.82 });
 
     const jumpSideMat = new THREE.MeshStandardMaterial({
-      color: 0xb8904d,
-      roughness: 0.76,
-      metalness: 0.14,
+      color: 0xdec493,
+      map: stoneTex.cliff.map,
+      roughnessMap: stoneTex.cliff.roughnessMap,
+      roughness: 0.84,
+      metalness: 0.08,
     });
-    applyZonedAtmosphereFog(jumpSideMat, this.atmoUniforms, { fogScale: 0.86 });
+    applyZonedAtmosphereFog(jumpSideMat, this.atmoUniforms, {
+      worldPlanarStone: true,
+      stoneRepeat: 0.34,
+      fogScale: 0.86,
+    });
 
     const cpMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex.checkpointMap,
       emissive: 0x58a9bd,
-      emissiveIntensity: 0.26,
-      roughness: 0.56,
-      metalness: 0.16,
+      emissiveIntensity: 0.22,
+      roughness: 0.62,
+      metalness: 0.14,
     });
     applyZonedAtmosphereFog(cpMat, this.atmoUniforms, { fogScale: 0.55 });
 
     const portalMat = new THREE.MeshStandardMaterial({
       color: 0xde8a1e,
       emissive: 0x995308,
-      emissiveIntensity: 0.32,
-      roughness: 0.42,
+      emissiveIntensity: 0.30,
+      roughness: 0.44,
       metalness: 0.42,
     });
     applyZonedAtmosphereFog(portalMat, this.atmoUniforms, { fogScale: 0.65 });
@@ -290,7 +336,7 @@ export class WorldScene {
     }
 
     // Build ruin props, curb-mounted beacon guides, crystal clusters, checkpoint halos & soft motes
-    const props = buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, this.atmoUniforms, {
+    const props = buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTex, this.atmoUniforms, {
       isMobilePerf: this.isMobilePerf,
     });
     this.envPropsGroup.add(props.group);
@@ -300,8 +346,21 @@ export class WorldScene {
     this.envPropsGroup.add(strips);
   }
 
-  // Seal open corner gaps between dark slate curb/trim bars (Visual_Solid_Trim)
-  // without altering the source world.glb or 3D模型/ workspace.
+  // Smoothly update player position & corridor-shroud mist state each frame
+  setPlayerAtmosphere(x, y, z, inCorridorTarget, dt = 0.016) {
+    this.atmoUniforms.uPlayerPos.value.set(x, y, z);
+    const cur = this.atmoUniforms.uInCorridor.value;
+    const rate = inCorridorTarget > cur ? 3.2 : 2.6;
+    const next = cur + (inCorridorTarget - cur) * (1 - Math.exp(-rate * dt));
+    this.atmoUniforms.uInCorridor.value = Math.abs(next - inCorridorTarget) < 0.002 ? inCorridorTarget : next;
+    if (this.corridorMistVeil) {
+      this.corridorMistVeil.position.set(x, y, z);
+      this.corridorMistVeil.visible = this.atmoUniforms.uInCorridor.value > 0.01;
+    }
+  }
+
+  // Join curb/rail corners using precision miter-matched cylindrical stone posts
+  // sized STRICTLY to the meeting bars' real cross-section width & height (no oversized boxy protrusions!).
   _stitchTrimCorners(trimMesh, stairTrimMesh = null) {
     const extractComponents = (mesh) => {
       const geo = mesh?.geometry;
@@ -359,21 +418,64 @@ export class WorldScene {
           if (pts[i][1] > maxY) maxY = pts[i][1];
         }
         const h = maxY - minY;
-        // Pick extreme XZ vertices at top surface
-        let p1 = pts[0];
-        let p2 = pts[0];
-        let bestD = -1;
-        for (let i = 0; i < pts.length; i++) {
-          for (let j = i + 1; j < pts.length; j++) {
-            const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][2] - pts[j][2]);
-            if (d > bestD) {
-              bestD = d;
-              p1 = pts[i];
-              p2 = pts[j];
+        // Deduplicate top-surface vertices to extract exact OBB centerline endpoints & bar thickness
+        const uniq = new Map();
+        for (const p of pts) {
+          if (Math.abs(p[1] - maxY) > 0.14) continue;
+          const uk = `${Math.round(p[0] * 100)},${Math.round(p[2] * 100)}`;
+          if (!uniq.has(uk)) uniq.set(uk, [p[0], p[2]]);
+        }
+        const topPts = [...uniq.values()];
+        if (topPts.length < 3) continue;
+        let bestArea = Infinity;
+        let best = null;
+        for (let i = 0; i < topPts.length; i++) {
+          for (let j = i + 1; j < topPts.length; j++) {
+            const dx = topPts[j][0] - topPts[i][0];
+            const dz = topPts[j][1] - topPts[i][1];
+            const len = Math.hypot(dx, dz);
+            if (len < 0.08) continue;
+            const ux = dx / len;
+            const uz = dz / len;
+            const vx = -uz;
+            const vz = ux;
+            let minU = Infinity; let maxU = -Infinity;
+            let minV = Infinity; let maxV = -Infinity;
+            for (const [px, pz] of topPts) {
+              const pu = px * ux + pz * uz;
+              const pv = px * vx + pz * vz;
+              if (pu < minU) minU = pu;
+              if (pu > maxU) maxU = pu;
+              if (pv < minV) minV = pv;
+              if (pv > maxV) maxV = pv;
+            }
+            const area = (maxU - minU) * (maxV - minV);
+            if (area < bestArea) {
+              bestArea = area;
+              const su = maxU - minU;
+              const sv = maxV - minV;
+              const alongU = su >= sv;
+              const halfLen = (alongU ? su : sv) * 0.5;
+              const width = alongU ? sv : su;
+              const mu = (minU + maxU) * 0.5;
+              const mv = (minV + maxV) * 0.5;
+              const cx = mu * ux + mv * vx;
+              const cz = mu * uz + mv * vz;
+              const ax = alongU ? ux : vx;
+              const az = alongU ? uz : vz;
+              best = {
+                minY,
+                maxY,
+                h,
+                len: halfLen * 2,
+                width: Math.min(0.46, Math.max(0.2, width)),
+                p1: [cx - ax * halfLen, maxY, cz - az * halfLen],
+                p2: [cx + ax * halfLen, maxY, cz + az * halfLen],
+              };
             }
           }
         }
-        segs.push({ minY, maxY, h, p1, p2, len: bestD });
+        if (best) segs.push(best);
       }
       return segs;
     };
@@ -385,91 +487,87 @@ export class WorldScene {
       ...(stairTrimMesh ? extractComponents(stairTrimMesh) : []),
     ];
 
-    const bridgeSpecs = [];
+    const jointSpecs = [];
     const seen = new Set();
 
-    const addBridge = (a, b, minY, maxY, thickness = 0.44) => {
-      const mx = (a[0] + b[0]) * 0.5;
-      const mz = (a[2] + b[2]) * 0.5;
+    const addCornerPost = (pa, pb, minY, maxY, radius) => {
+      const mx = (pa[0] + pb[0]) * 0.5;
+      const mz = (pa[2] + pb[2]) * 0.5;
       const my = (minY + maxY) * 0.5;
-      const k = `${Math.round(mx * 4)},${Math.round(my * 4)},${Math.round(mz * 4)}`;
+      const k = `${Math.round(mx * 5)},${Math.round(my * 5)},${Math.round(mz * 5)}`;
       if (seen.has(k)) return;
       seen.add(k);
-      const dx = b[0] - a[0];
-      const dz = b[2] - a[2];
-      const dist = Math.hypot(dx, dz);
-      const yaw = Math.atan2(dz, dx);
-      bridgeSpecs.push({
+      jointSpecs.push({
         x: mx,
         y: my,
         z: mz,
-        len: Math.max(thickness, dist + thickness * 0.95),
-        h: Math.max(0.11, maxY - minY),
-        depth: thickness,
-        yaw,
+        r: radius,
+        h: Math.max(0.08, maxY - minY),
       });
     };
 
-    // 1. Stitch every flat curb-to-curb corner gap (<= 1.25m on same platform level)
+    // 1. Flat curb-to-curb corners: clean chamfered octagon post flush with curb height & width
     for (let i = 0; i < flatCurbs.length; i++) {
       const a = flatCurbs[i];
       for (let j = i + 1; j < flatCurbs.length; j++) {
         const b = flatCurbs[j];
-        if (Math.abs(a.minY - b.minY) > 0.25) continue;
+        if (Math.abs(a.minY - b.minY) > 0.22) continue;
         for (const pa of [a.p1, a.p2]) {
           for (const pb of [b.p1, b.p2]) {
             const d = Math.hypot(pa[0] - pb[0], pa[2] - pb[2]);
-            if (d > 0.02 && d <= 1.25) {
-              addBridge(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), 0.44);
+            if (d > 0.01 && d <= 0.58) {
+              const r = Math.max(Math.min(a.width, b.width) * 0.52, d * 0.48);
+              addCornerPost(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), Math.min(r, 0.26));
             }
           }
         }
       }
     }
 
-    // 2. Stitch corner seams between flat curbs and adjacent side rails / stair trims
+    // 2. Curb-to-tall-rail transitions: strictly flush with the LOWER curb height (no boxy protrusion!)
     for (const rail of tallRails) {
       for (const pr of [rail.p1, rail.p2]) {
         for (const curb of flatCurbs) {
-          if (Math.abs(curb.minY - rail.minY) > 0.85 && Math.abs(curb.maxY - rail.maxY) > 0.85) continue;
+          if (Math.abs(curb.minY - rail.minY) > 0.65) continue;
           for (const pc of [curb.p1, curb.p2]) {
             const d = Math.hypot(pc[0] - pr[0], pc[2] - pr[2]);
-            if (d > 0.02 && d <= 1.25) {
-              const capTop = rail.maxY - curb.maxY <= 0.85 ? Math.max(curb.maxY, rail.maxY) : curb.maxY;
-              addBridge(pc, pr, Math.min(curb.minY, rail.minY), capTop, 0.46);
+            if (d > 0.01 && d <= 0.58) {
+              const r = Math.min(curb.width, rail.width) * 0.52;
+              addCornerPost(pc, pr, Math.min(curb.minY, rail.minY), curb.maxY, Math.min(r, 0.22));
             }
           }
         }
       }
     }
 
-    // 3. Cap every open tall-rail endpoint where two dark edge segments meet at an angle
+    // 3. Tall-rail-to-tall-rail corners: sleek vertical corner post matching rail width
     for (let i = 0; i < tallRails.length; i++) {
       const a = tallRails[i];
       for (let j = i + 1; j < tallRails.length; j++) {
         const b = tallRails[j];
-        if (Math.abs(a.maxY - b.maxY) > 0.6) continue;
+        if (Math.abs(a.maxY - b.maxY) > 0.45) continue;
         for (const pa of [a.p1, a.p2]) {
           for (const pb of [b.p1, b.p2]) {
             const d = Math.hypot(pa[0] - pb[0], pa[2] - pb[2]);
-            if (d > 0.02 && d <= 1.25) {
-              addBridge(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), 0.48);
+            if (d > 0.01 && d <= 0.55) {
+              const r = Math.min(a.width, b.width) * 0.52;
+              addCornerPost(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), Math.min(r, 0.22));
             }
           }
         }
       }
     }
 
-    if (bridgeSpecs.length === 0) return;
+    if (jointSpecs.length === 0) return;
     const mat = Array.isArray(trimMesh.material) ? trimMesh.material[0] : trimMesh.material;
-    const unitGeo = new THREE.BoxGeometry(1, 1, 1);
-    const inst = new THREE.InstancedMesh(unitGeo, mat, bridgeSpecs.length);
+    const postGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+    const inst = new THREE.InstancedMesh(postGeo, mat, jointSpecs.length);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < bridgeSpecs.length; i++) {
-      const sp = bridgeSpecs[i];
+    for (let i = 0; i < jointSpecs.length; i++) {
+      const sp = jointSpecs[i];
       dummy.position.set(sp.x, sp.y, sp.z);
-      dummy.rotation.set(0, -sp.yaw, 0);
-      dummy.scale.set(sp.len, sp.h, sp.depth);
+      dummy.rotation.set(0, Math.PI / 8, 0);
+      dummy.scale.set(sp.r, sp.h, sp.r);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
     }
@@ -478,7 +576,7 @@ export class WorldScene {
     inst.receiveShadow = true;
     inst.name = 'Trim_Corner_Stitch';
     this.worldModelGroup.add(inst);
-    this.trimStitchCount = bridgeSpecs.length;
+    this.trimStitchCount = jointSpecs.length;
   }
 
   buildWhiteboxGeometry(blocks, barrierDefs) {

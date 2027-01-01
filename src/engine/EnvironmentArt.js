@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
 // Key battle / rest arena zones derived from world.glb (stage-map v016).
-// Inside each zone radius, atmosphere fog drops to 0 so combat stays crystal clear,
-// while corridor ramps, stairs, cliff edges and far gaps carry delicate cyan-white mist.
+// When the player stands inside one of these arenas, the view opens up crisp and clear.
+// When the player leaves into any connecting corridor / stair / bridge, dense immersive
+// mist smoothly rolls in so ONLY the corridor ground immediately around the player is visible.
 export const ARENA_ZONES = [
   { id: 'start', x: -66, y: 2.0, z: 10, r: 12.2 },
   { id: 'stage1', x: -10, y: -5.0, z: 18, r: 16.5 },
@@ -17,7 +18,7 @@ export const ARENA_ZONES = [
   { id: 'summit', x: -21, y: 25.5, z: -38.1, r: 10.6 },
 ];
 
-// Soft concentric-ring plazas are drawn directly in world-space shader on these arenas.
+// Soft concentric-ring plazas etched directly into the natural stone floor inside arenas.
 export const PLAZA_RING_ZONES = [
   { x: -66, y: 2.0, z: 10, r: 11.5 },
   { x: -10, y: -5.0, z: 18, r: 15.0 },
@@ -29,27 +30,26 @@ export const PLAZA_RING_ZONES = [
   { x: -21, y: 25.5, z: -38.1, r: 9.8 },
 ];
 
-// Exterior broken ruin columns placed outside arena curbs & corners for strong silhouettes
-// (shafts extend down into the sea of clouds so nothing floats).
+// Monumental exterior broken ruin columns rooted deep into the sea of clouds (ZERO floating).
 export const PERIMETER_RUINS = [
-  { x: -78.2, y: 0.6, z: 3.5, h: 4.8, r: 0.95, tiltX: 0.04, tiltZ: -0.05 },
-  { x: -75.0, y: 0.8, z: 18.8, h: 3.4, r: 0.82, tiltX: -0.03, tiltZ: 0.06 },
-  { x: -24.8, y: -6.2, z: 3.8, h: 5.4, r: 1.05, tiltX: 0.02, tiltZ: 0.03 },
-  { x: -23.5, y: -6.2, z: 31.8, h: 3.8, r: 0.92, tiltX: -0.04, tiltZ: -0.02 },
-  { x: 8.5, y: -5.8, z: 4.2, h: 4.1, r: 0.88, tiltX: 0.03, tiltZ: 0.02 },
-  { x: 49.0, y: 0.2, z: 18.5, h: 5.2, r: 0.95, tiltX: -0.02, tiltZ: 0.04 },
-  { x: 35.0, y: 4.6, z: -67.2, h: 5.8, r: 1.05, tiltX: 0.03, tiltZ: -0.03 },
-  { x: 10.5, y: 4.8, z: -68.5, h: 4.4, r: 0.92, tiltX: -0.04, tiltZ: 0.03 },
-  { x: -57.5, y: 12.1, z: 75.8, h: 6.2, r: 1.1, tiltX: 0.02, tiltZ: 0.04 },
-  { x: -30.5, y: 12.1, z: 76.2, h: 4.5, r: 0.94, tiltX: -0.03, tiltZ: -0.04 },
-  { x: 75.6, y: 16.5, z: 40.2, h: 5.8, r: 1.05, tiltX: 0.03, tiltZ: -0.02 },
-  { x: 2.0, y: 20.0, z: 3.5, h: 6.6, r: 1.15, tiltX: -0.02, tiltZ: 0.02 },
-  { x: 34.0, y: 20.0, z: -26.2, h: 6.1, r: 1.1, tiltX: 0.02, tiltZ: -0.03 },
-  { x: -31.8, y: 24.4, z: -47.2, h: 7.4, r: 1.25, tiltX: 0.0, tiltZ: 0.0 },
-  { x: -12.0, y: 24.4, z: -49.5, h: 5.9, r: 1.1, tiltX: 0.03, tiltZ: 0.02 },
+  { x: -78.2, y: 0.6, z: 3.5, h: 4.8, r: 0.95 },
+  { x: -75.0, y: 0.8, z: 18.8, h: 3.4, r: 0.82 },
+  { x: -24.8, y: -6.2, z: 3.8, h: 5.4, r: 1.05 },
+  { x: -23.5, y: -6.2, z: 31.8, h: 3.8, r: 0.92 },
+  { x: 8.5, y: -5.8, z: 4.2, h: 4.1, r: 0.88 },
+  { x: 49.0, y: 0.2, z: 18.5, h: 5.2, r: 0.95 },
+  { x: 35.0, y: 4.6, z: -67.2, h: 5.8, r: 1.05 },
+  { x: 10.5, y: 4.8, z: -68.5, h: 4.4, r: 0.92 },
+  { x: -57.5, y: 12.1, z: 75.8, h: 6.2, r: 1.1 },
+  { x: -30.5, y: 12.1, z: 76.2, h: 4.5, r: 0.94 },
+  { x: 75.6, y: 16.5, z: 40.2, h: 5.8, r: 1.05 },
+  { x: 2.0, y: 20.0, z: 3.5, h: 6.6, r: 1.15 },
+  { x: 34.0, y: 20.0, z: -26.2, h: 6.1, r: 1.1 },
+  { x: -31.8, y: 24.4, z: -47.2, h: 7.4, r: 1.25 },
+  { x: -12.0, y: 24.4, z: -49.5, h: 5.9, r: 1.1 },
 ];
 
-// Small glowing crystal clusters at arena outer corners, ruin bases & foggy entrances.
+// Small glowing crystal clusters at arena outer corners & foggy entrances.
 export const CRYSTAL_CLUSTERS = [
   { x: -73.0, y: 2.0, z: 4.2, color: 0x7dd3fc, scale: 1.0 },
   { x: -59.5, y: 2.0, z: 16.5, color: 0xfbbf24, scale: 0.9 },
@@ -68,6 +68,16 @@ export const CRYSTAL_CLUSTERS = [
   { x: -14.2, y: 25.5, z: -44.5, color: 0x7dd3fc, scale: 1.15 },
 ];
 
+export function isPointInArena(x, y, z) {
+  for (const a of ARENA_ZONES) {
+    if (y < a.y - 1.5 || y > a.y + 6.5) continue;
+    const dx = x - a.x;
+    const dz = z - a.z;
+    if (dx * dx + dz * dz <= (a.r * 0.88) * (a.r * 0.88)) return true;
+  }
+  return false;
+}
+
 // Deterministic PRNG for procedural textures and particles
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -80,16 +90,319 @@ function mulberry32(seed) {
   };
 }
 
+// Tileable 2D value noise & fBm for organic natural stone grain / cracks
+function makeTileableNoise(size, period, seed) {
+  const rng = mulberry32(seed);
+  const grid = new Float32Array(period * period);
+  for (let i = 0; i < grid.length; i++) grid[i] = rng();
+
+  const sample = (x, y) => {
+    const gx = ((x % period) + period) % period;
+    const gy = ((y % period) + period) % period;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const x1 = (x0 + 1) % period;
+    const y1 = (y0 + 1) % period;
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = grid[y0 * period + x0];
+    const b = grid[y0 * period + x1];
+    const c = grid[y1 * period + x0];
+    const d = grid[y1 * period + x1];
+    return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+  };
+
+  const out = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      out[y * size + x] = sample((x / size) * period, (y / size) * period);
+    }
+  }
+  return out;
+}
+
+// Convert a scalar height map [0..1] into a crisp RGB tangent-space normal map canvas
+function buildNormalCanvas(height, size, strength = 2.6) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const at = (x, y) => height[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const hL = at(x - 1, y);
+      const hR = at(x + 1, y);
+      const hD = at(x, y - 1);
+      const hU = at(x, y + 1);
+      let dx = (hL - hR) * strength;
+      let dy = (hD - hU) * strength;
+      const dz = 1.0;
+      const inv = 1.0 / Math.hypot(dx, dy, dz);
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.round((dx * inv * 0.5 + 0.5) * 255);
+      data[idx + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
+      data[idx + 2] = Math.round((dz * inv * 0.5 + 0.5) * 255);
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+// Build realistic weathered limestone / basalt / sandstone PBR texture sets
+// (albedo + tangent-space normalMap + roughnessMap) with running-bond stone masonry
+// so slabs read as authentic carved rock rather than plastic test grids.
+export function createStoneTextures() {
+  const buildMasonry = ({
+    size = 512,
+    rows = 4,
+    cols = 2,
+    baseRGB = [208, 214, 212],
+    altDelta = 18,
+    mortarRGB = [122, 134, 140],
+    roughBase = 0.82,
+    normalStrength = 3.2,
+    seed = 1001,
+    stagger = true,
+    veinStrength = 14,
+  }) => {
+    const rng = mulberry32(seed);
+    const n1 = makeTileableNoise(size, 6, seed + 1);
+    const n2 = makeTileableNoise(size, 14, seed + 2);
+    const n3 = makeTileableNoise(size, 32, seed + 3);
+    const n4 = makeTileableNoise(size, 64, seed + 4);
+
+    // Pre-generate per-block hue/value shifts for realistic quarried stone variation
+    const blockTint = [];
+    for (let r = 0; r < rows; r++) {
+      const rowArr = [];
+      for (let c = 0; c < cols; c++) {
+        rowArr.push({
+          v: (rng() - 0.5) * 2 * altDelta,
+          w: (rng() - 0.5) * 10, // warm/cool mineral tint
+          rOff: (rng() - 0.5) * 0.14,
+          crackPhase: rng() * Math.PI * 2,
+        });
+      }
+      blockTint.push(rowArr);
+    }
+
+    const colCanvas = document.createElement('canvas');
+    colCanvas.width = size;
+    colCanvas.height = size;
+    const cctx = colCanvas.getContext('2d');
+    const colImg = cctx.createImageData(size, size);
+
+    const rCanvas = document.createElement('canvas');
+    rCanvas.width = size;
+    rCanvas.height = size;
+    const rctx = rCanvas.getContext('2d');
+    const rImg = rctx.createImageData(size, size);
+
+    const height = new Float32Array(size * size);
+    const rowH = size / rows;
+    const colW = size / cols;
+    const jointPx = Math.max(3, Math.round(size / 128));
+    const bevelPx = Math.max(6, Math.round(size / 54));
+
+    for (let y = 0; y < size; y++) {
+      const rIdx = Math.floor(y / rowH) % rows;
+      const ly = y - rIdx * rowH;
+      const shiftX = stagger && (rIdx % 2 === 1) ? colW * 0.5 : 0;
+
+      for (let x = 0; x < size; x++) {
+        const i = y * size + x;
+        const fbm = n1[i] * 0.45 + n2[i] * 0.28 + n3[i] * 0.17 + n4[i] * 0.10;
+        const warp = (fbm - 0.5) * 3.8; // natural chipped edges along mortar joints
+
+        const sx = (x + shiftX + size) % size;
+        const cIdx = Math.floor(sx / colW) % cols;
+        const lx = sx - cIdx * colW;
+        const bt = blockTint[rIdx][cIdx];
+
+        const dY = Math.min(ly, rowH - ly) + warp * 0.65;
+        const dX = Math.min(lx, colW - lx) + warp * 0.65;
+        const dEdge = Math.min(dX, dY);
+
+        // Soft recessed mortar groove + chipped stone bevel
+        const jointMask = Math.max(0, Math.min(1, (jointPx - dEdge) / (jointPx * 0.85)));
+        const bevel = Math.max(0, Math.min(1, (dEdge - jointPx * 0.5) / bevelPx));
+
+        // Layered sedimentary veins + subtle micro-pitting (travertine pores)
+        const veinWave = Math.sin((y / size) * Math.PI * 10 + fbm * 5.2 + bt.crackPhase) * 0.5 + 0.5;
+        const vein = (Math.pow(veinWave, 3.0) - 0.35) * veinStrength;
+        const pit = n4[i] < 0.16 && n3[i] < 0.45 ? -18 * (0.16 - n4[i]) / 0.16 : 0;
+        const micro = (fbm - 0.5) * 34 + vein + pit;
+
+        // Edge weathering darkens joints & crevices subtly
+        const ao = 0.72 + 0.28 * bevel;
+
+        let rr = (baseRGB[0] + bt.v + bt.w + micro) * ao;
+        let gg = (baseRGB[1] + bt.v + bt.w * 0.45 + micro * 0.96) * ao;
+        let bb = (baseRGB[2] + bt.v - bt.w * 0.35 + micro * 0.92) * ao;
+
+        // Blend mortar sediment inside seams
+        rr = rr * (1 - jointMask) + (mortarRGB[0] + (n3[i] - 0.5) * 18) * jointMask;
+        gg = gg * (1 - jointMask) + (mortarRGB[1] + (n3[i] - 0.5) * 18) * jointMask;
+        bb = bb * (1 - jointMask) + (mortarRGB[2] + (n3[i] - 0.5) * 18) * jointMask;
+
+        const p4 = i * 4;
+        colImg.data[p4] = Math.max(0, Math.min(255, Math.round(rr)));
+        colImg.data[p4 + 1] = Math.max(0, Math.min(255, Math.round(gg)));
+        colImg.data[p4 + 2] = Math.max(0, Math.min(255, Math.round(bb)));
+        colImg.data[p4 + 3] = 255;
+
+        // Height field for true sunlit normal relief
+        const hVal = (1 - jointMask * 0.82) * (0.28 + 0.72 * bevel) * (0.55 + 0.45 * fbm) + pit * 0.008;
+        height[i] = Math.max(0, Math.min(1, hVal));
+
+        // Roughness: stone faces vary slightly, mortar seams stay matte
+        const rough = Math.max(0.45, Math.min(0.98, roughBase + bt.rOff + (0.5 - fbm) * 0.14 + jointMask * 0.18));
+        const rByte = Math.round(rough * 255);
+        rImg.data[p4] = rByte;
+        rImg.data[p4 + 1] = rByte;
+        rImg.data[p4 + 2] = rByte;
+        rImg.data[p4 + 3] = 255;
+      }
+    }
+
+    cctx.putImageData(colImg, 0, 0);
+    rctx.putImageData(rImg, 0, 0);
+    const nCanvas = buildNormalCanvas(height, size, normalStrength);
+
+    const wrap = (tex, isColor = false) => {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    return {
+      map: wrap(new THREE.CanvasTexture(colCanvas), true),
+      normalMap: wrap(new THREE.CanvasTexture(nCanvas), false),
+      roughnessMap: wrap(new THREE.CanvasTexture(rCanvas), false),
+    };
+  };
+
+  // 1. Floor: authentic running-bond pale travertine / cyan-ivory limestone slabs
+  const floor = buildMasonry({
+    size: 512,
+    rows: 4,
+    cols: 2,
+    baseRGB: [204, 210, 208],
+    altDelta: 15,
+    mortarRGB: [120, 130, 134],
+    roughBase: 0.84,
+    normalStrength: 3.4,
+    seed: 88421,
+    stagger: true,
+    veinStrength: 13,
+  });
+
+  // 2. Curb / Trim: chiseled blue-grey basalt / dark granite border stone
+  const trim = buildMasonry({
+    size: 256,
+    rows: 2,
+    cols: 2,
+    baseRGB: [72, 84, 96],
+    altDelta: 12,
+    mortarRGB: [40, 48, 56],
+    roughBase: 0.80,
+    normalStrength: 3.8,
+    seed: 44107,
+    stagger: true,
+    veinStrength: 10,
+  });
+
+  // 3. Slab Sides & Ruin Pillars: layered weathered ashlar cliff stone
+  const cliff = buildMasonry({
+    size: 512,
+    rows: 6,
+    cols: 3,
+    baseRGB: [130, 142, 150],
+    altDelta: 18,
+    mortarRGB: [74, 84, 92],
+    roughBase: 0.88,
+    normalStrength: 4.0,
+    seed: 71309,
+    stagger: true,
+    veinStrength: 16,
+  });
+
+  // 4. JumpPad: carved warm sandstone stepping stones with subtle gold-inlaid ring
+  const jump = buildMasonry({
+    size: 256,
+    rows: 1,
+    cols: 1,
+    baseRGB: [216, 204, 180],
+    altDelta: 8,
+    mortarRGB: [138, 120, 88],
+    roughBase: 0.78,
+    normalStrength: 3.2,
+    seed: 55213,
+    stagger: false,
+    veinStrength: 15,
+  });
+  const jctx = jump.map.image.getContext('2d');
+  jctx.strokeStyle = 'rgba(202, 152, 66, 0.72)';
+  jctx.lineWidth = 8;
+  jctx.strokeRect(18, 18, 220, 220);
+  jctx.beginPath();
+  jctx.arc(128, 128, 42, 0, Math.PI * 2);
+  jctx.strokeStyle = 'rgba(214, 162, 70, 0.65)';
+  jctx.lineWidth = 4;
+  jctx.stroke();
+  jump.map.needsUpdate = true;
+
+  // 5. Ruin checkpoint carved stone seal (weathered stone base + concentric gold & cyan inlay)
+  const cpCanvas = document.createElement('canvas');
+  cpCanvas.width = 512;
+  cpCanvas.height = 512;
+  const cpctx = cpCanvas.getContext('2d');
+  cpctx.drawImage(floor.map.image, 0, 0, 512, 512);
+  const gcp = cpctx.createRadialGradient(256, 256, 20, 256, 256, 240);
+  gcp.addColorStop(0, 'rgba(220, 250, 252, 0.72)');
+  gcp.addColorStop(0.32, 'rgba(130, 212, 228, 0.48)');
+  gcp.addColorStop(0.65, 'rgba(195, 208, 212, 0.18)');
+  gcp.addColorStop(1, 'rgba(84, 102, 114, 0.35)');
+  cpctx.fillStyle = gcp;
+  cpctx.fillRect(0, 0, 512, 512);
+  cpctx.strokeStyle = '#d9a44a';
+  cpctx.lineWidth = 10;
+  cpctx.beginPath(); cpctx.arc(256, 256, 188, 0, Math.PI * 2); cpctx.stroke();
+  cpctx.lineWidth = 5;
+  cpctx.strokeStyle = 'rgba(103, 212, 232, 0.85)';
+  cpctx.beginPath(); cpctx.arc(256, 256, 134, 0, Math.PI * 2); cpctx.stroke();
+  cpctx.lineWidth = 3;
+  cpctx.strokeStyle = 'rgba(244, 199, 112, 0.78)';
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    cpctx.beginPath();
+    cpctx.moveTo(256 + Math.cos(a) * 44, 256 + Math.sin(a) * 44);
+    cpctx.lineTo(256 + Math.cos(a) * 188, 256 + Math.sin(a) * 188);
+    cpctx.stroke();
+  }
+  const checkpointMap = new THREE.CanvasTexture(cpCanvas);
+  checkpointMap.colorSpace = THREE.SRGBColorSpace;
+
+  return { floor, trim, cliff, jump, checkpointMap };
+}
+
 export function createAtmosphereUniforms() {
   return {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(-0.62, 0.42, 0.66).normalize() },
-    uFogLowColor: { value: new THREE.Color(0xb6dae6) },   // crisp cool morning sea-of-clouds cyan-white
-    uFogMidColor: { value: new THREE.Color(0xdbeaf0) },   // airy misty cyan-ivory
-    uFogHighColor: { value: new THREE.Color(0xf6d298) },  // warm golden dusk haze near Boss Sanctum
-    uFogNear: { value: 14.0 },
-    uFogFar: { value: 98.0 },
-    uFogDensity: { value: 0.86 },
+    uFogLowColor: { value: new THREE.Color(0xc2dfe9) },   // crisp morning sea-of-clouds cyan-white
+    uFogMidColor: { value: new THREE.Color(0xdcebf0) },   // airy misty cyan-ivory
+    uFogHighColor: { value: new THREE.Color(0xf6d5a0) },  // warm golden dusk haze near Boss Sanctum
+    uFogNear: { value: 18.0 },
+    uFogFar: { value: 105.0 },
+    uFogDensity: { value: 0.78 },
+    uPlayerPos: { value: new THREE.Vector3(-66, 2, 10) },
+    uInCorridor: { value: 0.0 }, // smoothly lerped: 0 in arenas (clear vistas), 1 in corridors (total shroud!)
     uArenas: { value: ARENA_ZONES.map((a) => new THREE.Vector4(a.x, a.y, a.z, a.r)) },
     uPlazaRings: { value: PLAZA_RING_ZONES.map((p) => new THREE.Vector4(p.x, p.y, p.z, p.r)) },
   };
@@ -112,6 +425,10 @@ export function createSkyDome(uniforms) {
       uHorizonWarm: { value: new THREE.Color(0xf8cb8e) },
       uSunGlow: { value: new THREE.Color(0xffe6ad) },
       uCloudBottom: { value: new THREE.Color(0xa9cdd8) },
+      uInCorridor: uniforms.uInCorridor,
+      uFogLowColor: uniforms.uFogLowColor,
+      uFogHighColor: uniforms.uFogHighColor,
+      uPlayerPos: uniforms.uPlayerPos,
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -130,6 +447,10 @@ export function createSkyDome(uniforms) {
       uniform vec3 uHorizonWarm;
       uniform vec3 uSunGlow;
       uniform vec3 uCloudBottom;
+      uniform float uInCorridor;
+      uniform vec3 uFogLowColor;
+      uniform vec3 uFogHighColor;
+      uniform vec3 uPlayerPos;
       varying vec3 vDir;
 
       float hash21(vec2 p) {
@@ -164,18 +485,15 @@ export function createSkyDome(uniforms) {
         vec3 d = normalize(vDir);
         float h = d.y;
 
-        // Vertical sky gradient (below horizon -> golden horizon -> cyan mid -> morning zenith)
         vec3 col = mix(uCloudBottom, uHorizonCool, smoothstep(-0.32, 0.04, h));
         col = mix(col, uMidSky, smoothstep(0.03, 0.34, h));
         col = mix(col, uZenith, smoothstep(0.30, 0.88, h));
 
-        // Horizon warm golden dusk veil biased toward the sun azimuth
         float sunAz = max(0.0, dot(normalize(vec2(d.x, d.z) + vec2(1e-5)), normalize(vec2(uSunDir.x, uSunDir.z))));
         float horizonBand = exp(-abs(h - 0.02) * 8.5);
         float warmStrength = horizonBand * (0.34 + 0.62 * pow(sunAz, 1.8));
         col = mix(col, uHorizonWarm, clamp(warmStrength, 0.0, 0.88));
 
-        // Soft upper-horizon high cirrus wisps
         if (h > -0.04) {
           vec2 skyUv = d.xz / max(0.18, h + 0.22);
           float c = fbm(skyUv * 0.65 + vec2(uTime * 0.008, -uTime * 0.004));
@@ -184,11 +502,14 @@ export function createSkyDome(uniforms) {
           col = mix(col, cloudCol, cloudMask * 0.42);
         }
 
-        // Oblique sun Mie scatter & soft solar disc
         float sDot = max(0.0, dot(d, normalize(uSunDir)));
         col += uHorizonWarm * pow(sDot, 5.0) * 0.32;
         col += uSunGlow * pow(sDot, 36.0) * 0.46;
         col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9965, 0.9992, sDot) * 0.9;
+
+        // Inside misty corridors, blend the horizon sky cleanly into solid ambient mist
+        vec3 corrMist = mix(uFogLowColor, uFogHighColor, smoothstep(-4.0, 24.0, uPlayerPos.y) * 0.65);
+        col = mix(col, corrMist, uInCorridor * (1.0 - smoothstep(0.18, 0.75, h) * 0.45));
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -202,12 +523,63 @@ export function createSkyDome(uniforms) {
   return mesh;
 }
 
+// Soft opaque-edge mist veil that follows the player ONLY when inside a corridor,
+// guaranteeing other platforms, floating bridges, sprites & distant silhouettes disappear 100%.
+export function createCorridorMistVeil(uniforms) {
+  const geo = new THREE.SphereGeometry(17.5, 28, 18);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    fog: false,
+    uniforms: {
+      uTime: uniforms.uTime,
+      uInCorridor: uniforms.uInCorridor,
+      uPlayerPos: uniforms.uPlayerPos,
+      uFogLowColor: uniforms.uFogLowColor,
+      uFogMidColor: uniforms.uFogMidColor,
+      uFogHighColor: uniforms.uFogHighColor,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vLocalDir;
+      void main() {
+        vLocalDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uInCorridor;
+      uniform vec3 uPlayerPos;
+      uniform vec3 uFogLowColor;
+      uniform vec3 uFogMidColor;
+      uniform vec3 uFogHighColor;
+      varying vec3 vLocalDir;
+      void main() {
+        if (uInCorridor < 0.01) discard;
+        float hLow = smoothstep(-10.0, 8.0, uPlayerPos.y);
+        float hHigh = smoothstep(9.0, 26.0, uPlayerPos.y);
+        vec3 base = mix(uFogLowColor, uFogMidColor, hLow);
+        base = mix(base, uFogHighColor, hHigh * 0.72);
+        float w = 0.025 * sin(vLocalDir.x * 5.0 + uTime * 0.35) * cos(vLocalDir.z * 5.0 - uTime * 0.28);
+        base += vec3(w);
+        gl_FragColor = vec4(base, clamp(uInCorridor, 0.0, 1.0));
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'Corridor_Mist_Veil';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 50;
+  return mesh;
+}
+
 // Create sweeping sea-of-clouds layers underneath and around the floating 8-loop islands.
 export function createCloudSea(uniforms) {
   const group = new THREE.Group();
   group.name = 'Cloud_Sea_Group';
 
-  // 1. Primary billowing sea of clouds far beneath Stage 1 basin (y = -5m)
   const makeCloudPlane = (yPos, size, opacity, scaleUv, speedMul, tintWarm) => {
     const geo = new THREE.PlaneGeometry(size, size, 1, 1);
     const mat = new THREE.ShaderMaterial({
@@ -276,7 +648,6 @@ export function createCloudSea(uniforms) {
           float dist = length(vWorldPos.xz);
           float edgeFade = 1.0 - smoothstep(140.0, 290.0, dist);
 
-          // Cool morning cyan-white troughs, sunlit warm golden crests toward the sun azimuth
           float sunSide = clamp(dot(normalize(vWorldPos.xz + vec2(1e-4)), normalize(uSunDir.xz)) * 0.5 + 0.5, 0.0, 1.0);
           vec3 coolCol = vec3(0.75, 0.87, 0.92);
           vec3 brightCol = vec3(0.93, 0.97, 0.99);
@@ -301,7 +672,6 @@ export function createCloudSea(uniforms) {
   group.add(makeCloudPlane(-17.5, 580, 0.98, 0.014, 0.8, 0.75));
   group.add(makeCloudPlane(-12.8, 560, 0.62, 0.021, 1.25, 0.92));
 
-  // 2. Soft low cloud-bank puffs tucked beneath cliff edges (never rising above Stage 1 arena floor)
   const bankTex = makeSoftCloudTexture();
   const bankMat = new THREE.SpriteMaterial({
     map: bankTex,
@@ -372,180 +742,6 @@ function makeSoftCloudTexture() {
   return tex;
 }
 
-// Generate morning pale cyan-grey / ivory carved stone tile textures (eliminating test-grid feel)
-export function createStoneTextures() {
-  const rng = mulberry32(88421);
-
-  const makeTileSet = (baseHex, jointHex, roughBase, includeSubLines = true) => {
-    const size = 512;
-    const colCanvas = document.createElement('canvas');
-    colCanvas.width = size;
-    colCanvas.height = size;
-    const cctx = colCanvas.getContext('2d');
-
-    const rCanvas = document.createElement('canvas');
-    rCanvas.width = size;
-    rCanvas.height = size;
-    const rctx = rCanvas.getContext('2d');
-
-    cctx.fillStyle = baseHex;
-    cctx.fillRect(0, 0, size, size);
-
-    const rv = Math.round(roughBase * 255);
-    rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
-    rctx.fillRect(0, 0, size, size);
-
-    // Subtle stone slabs (4x4 per tile, slight organic hue/value variation)
-    const cells = 4;
-    const step = size / cells;
-    for (let gy = 0; gy < cells; gy++) {
-      for (let gx = 0; gx < cells; gx++) {
-        const delta = Math.round((rng() - 0.5) * 14);
-        const warmShift = Math.round((rng() - 0.45) * 6);
-        const alpha = 0.09 + rng() * 0.06;
-        cctx.fillStyle = delta > 0
-          ? `rgba(${242 + warmShift},${245 + Math.floor(warmShift * 0.5)},248,${alpha})`
-          : `rgba(110,136,154,${alpha * 0.9})`;
-        cctx.fillRect(gx * step + 3, gy * step + 3, step - 6, step - 6);
-
-        const rDelta = Math.round((rng() - 0.5) * 28);
-        const rvCell = Math.max(120, Math.min(242, rv + rDelta));
-        rctx.fillStyle = `rgb(${rvCell},${rvCell},${rvCell})`;
-        rctx.fillRect(gx * step + 2, gy * step + 2, step - 4, step - 4);
-      }
-    }
-
-    // Fine mineral grain speckles
-    for (let i = 0; i < 4800; i++) {
-      const px = rng() * size;
-      const py = rng() * size;
-      const ps = 1 + rng() * 2.1;
-      const bright = rng() > 0.45;
-      cctx.fillStyle = bright
-        ? `rgba(255,252,244,${0.03 + rng() * 0.05})`
-        : `rgba(88,112,130,${0.035 + rng() * 0.055})`;
-      cctx.fillRect(px, py, ps, ps);
-    }
-
-    // Soft bevel mortar seams (no harsh black grid lines)
-    cctx.strokeStyle = jointHex;
-    cctx.lineWidth = 3;
-    rctx.strokeStyle = 'rgb(235,235,235)';
-    rctx.lineWidth = 4;
-    for (let i = 0; i <= cells; i++) {
-      const p = i * step;
-      cctx.beginPath(); cctx.moveTo(p, 0); cctx.lineTo(p, size); cctx.stroke();
-      cctx.beginPath(); cctx.moveTo(0, p); cctx.lineTo(size, p); cctx.stroke();
-      rctx.beginPath(); rctx.moveTo(p, 0); rctx.lineTo(p, size); rctx.stroke();
-      rctx.beginPath(); rctx.moveTo(0, p); rctx.lineTo(size, p); rctx.stroke();
-    }
-
-    if (includeSubLines) {
-      // Delicate sunlit highlight on inner top-left slab bevel
-      cctx.strokeStyle = 'rgba(255, 251, 240, 0.34)';
-      cctx.lineWidth = 1.4;
-      for (let gy = 0; gy < cells; gy++) {
-        for (let gx = 0; gx < cells; gx++) {
-          const x = gx * step + 3;
-          const y = gy * step + 3;
-          cctx.beginPath();
-          cctx.moveTo(x, y + step - 7);
-          cctx.lineTo(x, y);
-          cctx.lineTo(x + step - 7, y);
-          cctx.stroke();
-        }
-      }
-      // Subtle diagonal weathered crack accent on 2 slabs
-      cctx.strokeStyle = 'rgba(116, 138, 154, 0.22)';
-      cctx.lineWidth = 1.2;
-      for (let k = 0; k < 2; k++) {
-        const sx = rng() * size;
-        const sy = rng() * size;
-        cctx.beginPath();
-        cctx.moveTo(sx, sy);
-        cctx.lineTo(sx + (rng() - 0.5) * 44, sy + (rng() - 0.5) * 44);
-        cctx.lineTo(sx + (rng() - 0.5) * 76, sy + (rng() - 0.5) * 76);
-        cctx.stroke();
-      }
-    }
-
-    const map = new THREE.CanvasTexture(colCanvas);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.colorSpace = THREE.SRGBColorSpace;
-    const roughnessMap = new THREE.CanvasTexture(rCanvas);
-    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-    return { map, roughnessMap };
-  };
-
-  // 1. Floor alabaster-cyan stone
-  const floor = makeTileSet('#d7e1e4', 'rgba(122, 144, 158, 0.42)', 0.78, true);
-  // 2. Curb/Trim darker blue-grey basalt stone (clear cliff-edge contrast)
-  const trim = makeTileSet('#435365', 'rgba(34, 45, 58, 0.55)', 0.72, false);
-  // 3. Slab vertical rock sides (layered carved ashlar)
-  const side = makeTileSet('#677b8d', 'rgba(58, 74, 88, 0.46)', 0.84, false);
-  // 4. JumpPad ivory-gold stepping stones
-  const jumpCanvas = document.createElement('canvas');
-  jumpCanvas.width = 256;
-  jumpCanvas.height = 256;
-  const jctx = jumpCanvas.getContext('2d');
-  jctx.fillStyle = '#e7dfd0';
-  jctx.fillRect(0, 0, 256, 256);
-  jctx.strokeStyle = '#c89b49';
-  jctx.lineWidth = 10;
-  jctx.strokeRect(14, 14, 228, 228);
-  jctx.strokeStyle = 'rgba(122, 168, 190, 0.52)';
-  jctx.lineWidth = 3;
-  jctx.strokeRect(36, 36, 184, 184);
-  jctx.beginPath();
-  jctx.arc(128, 128, 42, 0, Math.PI * 2);
-  jctx.strokeStyle = 'rgba(217, 162, 67, 0.6)';
-  jctx.lineWidth = 4;
-  jctx.stroke();
-  const jumpMap = new THREE.CanvasTexture(jumpCanvas);
-  jumpMap.wrapS = jumpMap.wrapT = THREE.RepeatWrapping;
-  jumpMap.colorSpace = THREE.SRGBColorSpace;
-
-  // 5. Ruin checkpoint stone seal texture (pale stone + warm gold & cyan concentric motif)
-  const cpCanvas = document.createElement('canvas');
-  cpCanvas.width = 512;
-  cpCanvas.height = 512;
-  const cpctx = cpCanvas.getContext('2d');
-  cpctx.fillStyle = '#c6d6dc';
-  cpctx.fillRect(0, 0, 512, 512);
-  const gcp = cpctx.createRadialGradient(256, 256, 18, 256, 256, 240);
-  gcp.addColorStop(0, '#eefaf8');
-  gcp.addColorStop(0.28, '#bce5eb');
-  gcp.addColorStop(0.55, '#d9dfd6');
-  gcp.addColorStop(1, '#6f8594');
-  cpctx.fillStyle = gcp;
-  cpctx.fillRect(0, 0, 512, 512);
-  // Subtle geometric concentric rings
-  cpctx.strokeStyle = '#d9a44a';
-  cpctx.lineWidth = 10;
-  cpctx.beginPath(); cpctx.arc(256, 256, 190, 0, Math.PI * 2); cpctx.stroke();
-  cpctx.lineWidth = 5;
-  cpctx.strokeStyle = 'rgba(103, 212, 232, 0.85)';
-  cpctx.beginPath(); cpctx.arc(256, 256, 134, 0, Math.PI * 2); cpctx.stroke();
-  cpctx.lineWidth = 3;
-  cpctx.strokeStyle = 'rgba(244, 199, 112, 0.78)';
-  cpctx.beginPath(); cpctx.arc(256, 256, 78, 0, Math.PI * 2); cpctx.stroke();
-  // Hex star lines
-  cpctx.strokeStyle = 'rgba(245, 200, 115, 0.55)';
-  cpctx.lineWidth = 3;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    cpctx.beginPath();
-    cpctx.moveTo(256 + Math.cos(a) * 42, 256 + Math.sin(a) * 42);
-    cpctx.lineTo(256 + Math.cos(a) * 190, 256 + Math.sin(a) * 190);
-    cpctx.stroke();
-  }
-  const checkpointMap = new THREE.CanvasTexture(cpCanvas);
-  checkpointMap.colorSpace = THREE.SRGBColorSpace;
-
-  return { floor, trim, side, jumpMap, checkpointMap };
-}
-
-// Soft radial glow dot texture for ambient motes & lantern halos (avoids boxy square points)
 function makeGlowSpriteTexture(innerColor = 'rgba(255,244,210,1)', outerColor = 'rgba(255,220,140,0)') {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -562,15 +758,20 @@ function makeGlowSpriteTexture(innerColor = 'rgba(255,244,210,1)', outerColor = 
   return tex;
 }
 
-// Inject zoned height-colored atmosphere fog + optional world-space arena plaza rings &
-// subtle cyan crystal glints on floor materials.
+// Inject:
+// 1. World-space seamless UV sampling on floors & vertical cliff stones (ZERO seam breaks across polygons!)
+// 2. Zoned height-graded atmosphere fog (clear inside arenas; misty beyond curbs)
+// 3. Aggressive Corridor Immersion Fog (when uInCorridor -> 1, ANY platform/pillar/bridge outside the
+//    player's immediate corridor floor band or height slice disappears 100% into solid mist!)
 export function applyZonedAtmosphereFog(material, uniforms, {
   isFloor = false,
+  worldPlanarStone = false,
+  stoneRepeat = 0.22,
   fogScale = 1.0,
   useNormals = !material.isMeshBasicMaterial,
 } = {}) {
-  material.fog = false; // replaced with zoned cold-low / warm-high atmospheric mist
-  const needNormals = Boolean(isFloor && useNormals);
+  material.fog = false;
+  const needNormals = Boolean((isFloor || worldPlanarStone) && useNormals);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.uniforms.uFogLowColor = uniforms.uFogLowColor;
@@ -579,7 +780,10 @@ export function applyZonedAtmosphereFog(material, uniforms, {
     shader.uniforms.uFogNear = uniforms.uFogNear;
     shader.uniforms.uFogFar = uniforms.uFogFar;
     shader.uniforms.uFogDensity = uniforms.uFogDensity;
+    shader.uniforms.uPlayerPos = uniforms.uPlayerPos;
+    shader.uniforms.uInCorridor = uniforms.uInCorridor;
     shader.uniforms.uFogScale = { value: fogScale };
+    shader.uniforms.uStoneRepeat = { value: stoneRepeat };
     shader.uniforms.uArenas = uniforms.uArenas;
     shader.uniforms.uPlazaRings = uniforms.uPlazaRings;
 
@@ -612,9 +816,58 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         `,
       );
 
-    const floorExtra = needNormals
+    // Override albedo + roughnessMap lookup with continuous WORLD-SPACE coordinates so masonry
+    // flows seamlessly across adjacent triangles, slopes, ramps & platforms (ZERO UV seams!).
+    const mapBlock = worldPlanarStone && needNormals
       ? /* glsl */ `
-        // Blend geometric concentric stone plaza rings & subtle warm gold/cyan inlays inside arenas
+        vec3 absWn = abs(vEnvWorldNormal);
+        vec2 wpUv;
+        if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
+          wpUv = vEnvWorldPos.xz * uStoneRepeat;
+        } else if (absWn.x >= absWn.z) {
+          wpUv = vEnvWorldPos.zy * uStoneRepeat;
+        } else {
+          wpUv = vEnvWorldPos.xy * uStoneRepeat;
+        }
+        #ifdef USE_MAP
+          vec4 sampledDiffuseColor = texture2D( map, wpUv );
+          diffuseColor *= sampledDiffuseColor;
+        #endif
+      `
+      : `#include <map_fragment>`;
+
+    const roughBlock = worldPlanarStone && needNormals
+      ? /* glsl */ `
+        float roughnessFactor = roughness;
+        #ifdef USE_ROUGHNESSMAP
+          vec4 texelRoughness = texture2D( roughnessMap, wpUv );
+          roughnessFactor *= texelRoughness.g;
+        #endif
+      `
+      : `#include <roughnessmap_fragment>`;
+
+    // Screen-space derivative bump directly from world-space stone albedo luminance
+    // so oblique warm sunlight carves real tactile relief into every stone slab & seam!
+    const stoneBumpBlock = worldPlanarStone && needNormals
+      ? /* glsl */ `
+        #include <normal_fragment_maps>
+        {
+          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          vec3 dPosX = dFdx(vViewPosition);
+          vec3 dPosY = dFdy(vViewPosition);
+          float dLumX = dFdx(lum);
+          float dLumY = dFdy(lum);
+          vec3 surfGrad = cross(dPosY, normal) * dLumX + cross(normal, dPosX) * dLumY;
+          float det = dot(dPosX, cross(dPosY, normal));
+          if (abs(det) > 1e-6) {
+            normal = normalize(normal - surfGrad * (0.21 / det));
+          }
+        }
+      `
+      : `#include <normal_fragment_maps>`;
+
+    const floorExtra = isFloor && needNormals
+      ? /* glsl */ `
         if (vEnvWorldNormal.y > 0.85) {
           float bestMask = 0.0;
           float ringLine = 0.0;
@@ -630,34 +883,21 @@ export function applyZonedAtmosphereFog(material, uniforms, {
               if (m > bestMask) {
                 bestMask = m;
                 float ang = atan(d.y, d.x);
-                float r1 = 1.0 - smoothstep(0.05, 0.17, abs(dist - pr.w * 0.34));
-                float r2 = 1.0 - smoothstep(0.05, 0.19, abs(dist - pr.w * 0.68));
-                float r3 = 1.0 - smoothstep(0.05, 0.22, abs(dist - pr.w * 0.90));
+                float r1 = 1.0 - smoothstep(0.05, 0.16, abs(dist - pr.w * 0.34));
+                float r2 = 1.0 - smoothstep(0.05, 0.18, abs(dist - pr.w * 0.68));
+                float r3 = 1.0 - smoothstep(0.05, 0.21, abs(dist - pr.w * 0.90));
                 ringLine = max(max(r1, r2), r3);
                 float spoke = abs(sin(ang * 4.0));
-                radialLine = (1.0 - smoothstep(0.0, 0.045, spoke)) * step(pr.w * 0.18, dist) * (1.0 - step(pr.w * 0.90, dist));
+                radialLine = (1.0 - smoothstep(0.0, 0.04, spoke)) * step(pr.w * 0.20, dist) * (1.0 - step(pr.w * 0.90, dist));
                 float cell = fract(sin(dot(floor(vEnvWorldPos.xz * 0.85), vec2(12.9898, 78.233))) * 43758.5453);
                 float cellDist = length(fract(vEnvWorldPos.xz * 0.85) - 0.5);
-                speck = step(0.955, cell) * (1.0 - smoothstep(0.02, 0.12, cellDist));
+                speck = step(0.96, cell) * (1.0 - smoothstep(0.02, 0.11, cellDist));
               }
             }
           }
-          // Slightly brighten & warm arena stone slab center
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.91, 0.88), bestMask * 0.32);
-          // Delicate warm-gold inlaid concentric rings & radial seams
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.67, 0.36), clamp(ringLine * 0.68 + radialLine * 0.34, 0.0, 0.72) * bestMask);
-          // Rare faint cyan crystal glints in stone joints
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.88, 0.96), speck * bestMask * 0.48);
-
-          // Warm golden edge-glow ribbon along sloped corridors & stairs (misty transitions)
-          float isCorridor = 1.0 - bestMask;
-          if (vEnvWorldNormal.y < 0.996) {
-            float pulse = 0.78 + 0.22 * sin(uTime * 1.9 + vEnvWorldPos.x * 0.22 + vEnvWorldPos.z * 0.22);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.88, 0.80), 0.10 * isCorridor);
-            // Subtle warm stone accent on stair nosings
-            float stepStripe = smoothstep(0.86, 0.98, fract(vEnvWorldPos.y * 2.2));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.78, 0.42), stepStripe * 0.24 * pulse);
-          }
+          // Subtle warm-gold inlaid rings & faint cyan mineral glints etched into real limestone
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.67, 0.36), clamp(ringLine * 0.58 + radialLine * 0.28, 0.0, 0.64) * bestMask);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.88, 0.96), speck * bestMask * 0.42);
         }
       `
       : '';
@@ -674,7 +914,10 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         uniform float uFogNear;
         uniform float uFogFar;
         uniform float uFogDensity;
+        uniform vec3 uPlayerPos;
+        uniform float uInCorridor;
         uniform float uFogScale;
+        uniform float uStoneRepeat;
         uniform vec4 uArenas[11];
         uniform vec4 uPlazaRings[8];
         varying vec3 vEnvWorldPos;
@@ -684,50 +927,67 @@ export function applyZonedAtmosphereFog(material, uniforms, {
       .replace(
         '#include <map_fragment>',
         /* glsl */ `
-        #include <map_fragment>
+        ${mapBlock}
         ${floorExtra}
         `,
       )
       .replace(
+        '#include <roughnessmap_fragment>',
+        roughBlock,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        stoneBumpBlock,
+      )
+      .replace(
         '#include <fog_fragment>',
         /* glsl */ `
-        float camDist = length(vEnvWorldPos - cameraPosition);
-        // Base distance fog for transitions / far vista
-        float distFog = smoothstep(uFogNear, uFogFar, camDist);
-
         // Height-graded color: cool cyan sea-of-clouds low, warm golden dusk light high
         float hLow = smoothstep(-11.0, 7.0, vEnvWorldPos.y);
         float hHigh = smoothstep(9.0, 26.0, vEnvWorldPos.y);
         vec3 envFogCol = mix(uFogLowColor, uFogMidColor, hLow);
-        envFogCol = mix(envFogCol, uFogHighColor, hHigh * 0.88);
+        envFogCol = mix(envFogCol, uFogHighColor, hHigh * 0.82);
 
-        // Extra misty cushion tucked under cliffs & below the lowest walkable layers
+        // Mode A: Arena / Title Panorama (crystal-clear combat platforms, misty cliff bottoms)
+        float camDist = length(vEnvWorldPos - cameraPosition);
+        float distFog = smoothstep(uFogNear, uFogFar, camDist);
         float cliffFog = smoothstep(-2.2, -13.5, vEnvWorldPos.y) * 0.72;
-
-        // Arena Clear Mask: keep battle zones crisp & fog-free, mist stops outside curbs!
         float arenaClear = 0.0;
         for (int i = 0; i < 11; i++) {
           vec4 a = uArenas[i];
           float dy = abs(vEnvWorldPos.y - a.y);
-          // Only clear floor & low walls belonging to that arena tier (keep under-cliff misty)
           if (vEnvWorldPos.y >= a.y - 0.85 && dy < 7.5) {
             float d = length(vEnvWorldPos.xz - a.xz);
             float inside = 1.0 - smoothstep(a.w * 0.84, a.w * 1.18, d);
             arenaClear = max(arenaClear, inside);
           }
         }
+        float nearClear = 1.0 - smoothstep(6.0, 19.0, camDist);
+        float openFog = clamp((distFog * 0.68 * uFogDensity + cliffFog) * uFogScale, 0.0, 0.88);
+        openFog *= (1.0 - arenaClear);
+        openFog *= (1.0 - nearClear * 0.85);
 
-        // Also keep immediate neighborhood around the player/camera legible inside misty corridors
-        float nearClear = 1.0 - smoothstep(5.5, 18.0, camDist);
-        float fogAmt = clamp((distFog * 0.72 * uFogDensity + cliffFog) * uFogScale, 0.0, 0.88);
-        fogAmt *= (1.0 - arenaClear);
-        fogAmt *= (1.0 - nearClear * 0.86);
+        // Mode B: Immersive Corridor Shroud (uInCorridor -> 1)
+        // Completely hides ALL other platforms, overhead bridges & far islands so ONLY
+        // the corridor floor immediately around the player remains visible!
+        float pDistXZ = length(vEnvWorldPos.xz - uPlayerPos.xz);
+        float pDy = vEnvWorldPos.y - uPlayerPos.y;
+        float corrRadFog = smoothstep(6.8, 14.5, pDistXZ);
+        float corrAboveFog = smoothstep(2.2, 4.2, pDy);
+        float corrBelowFog = smoothstep(-1.4, -3.2, pDy);
+        float corrFog = clamp(max(corrRadFog, max(corrAboveFog, corrBelowFog)), 0.0, 1.0);
+        // Use player's layer fog color so shroud seamlessly matches Corridor_Mist_Veil
+        vec3 corrFogCol = mix(uFogLowColor, uFogMidColor, smoothstep(-10.0, 8.0, uPlayerPos.y));
+        corrFogCol = mix(corrFogCol, uFogHighColor, smoothstep(9.0, 26.0, uPlayerPos.y) * 0.72);
 
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, envFogCol, fogAmt);
+        float finalFog = mix(openFog, corrFog, uInCorridor);
+        vec3 finalFogCol = mix(envFogCol, corrFogCol, uInCorridor);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, finalFogCol, finalFog);
         `,
       );
   };
-  material.customProgramCacheKey = () => `bondquest_zoned_fog_${needNormals ? 'floor' : 'solid'}_${fogScale.toFixed(2)}`;
+  material.customProgramCacheKey = () =>
+    `bq_stone_fog_${isFloor ? 1 : 0}_${worldPlanarStone ? 1 : 0}_${needNormals ? 1 : 0}_${fogScale.toFixed(2)}_${stoneRepeat.toFixed(2)}`;
   material.needsUpdate = true;
 }
 
@@ -788,7 +1048,6 @@ export function extractPillarComponents(pillarMesh) {
   }
 
   return [...comps.values()].map((c) => {
-    // Deduplicate top-surface XZ vertices to compute minimum-area oriented rectangle (OBB)
     const uniq = new Map();
     for (const p of c.pts) {
       if (Math.abs(p[1] - c.maxY) > 0.25) continue;
@@ -799,7 +1058,6 @@ export function extractPillarComponents(pillarMesh) {
     let bestArea = Infinity;
     let best = { yaw: 0, cx: 0, cz: 0, w: 1, d: 1 };
 
-    // Candidate angles from every edge of top vertices (tiny set: 4 vertices for box blocks)
     for (let i = 0; i < topPts.length; i++) {
       for (let j = i + 1; j < topPts.length; j++) {
         const dx = topPts[j][0] - topPts[i][0];
@@ -851,7 +1109,7 @@ export function extractPillarComponents(pillarMesh) {
 }
 
 // Extract exact curb midpoints along misty corridors from Visual_Solid_Trim
-// so warm-gold guide beacons ALWAYS sit flush on real edge rails (never floating or blocking roads).
+// so warm-gold guide beacons ALWAYS sit flush on real stone curb tops.
 function extractCorridorCurbBeacons(trimMesh) {
   if (!trimMesh?.geometry?.attributes?.position) return [];
   const pos = trimMesh.geometry.attributes.position;
@@ -919,7 +1177,6 @@ function extractCorridorCurbBeacons(trimMesh) {
       }
     }
     if (bestD < 6.5) continue;
-    // Skip curbs inside bright arena circles
     const inArena = ARENA_ZONES.some((a) => Math.abs(maxY - a.y) < 3.0 && Math.hypot(cx - a.x, cz - a.z) < a.r * 0.96);
     if (inArena) continue;
     beacons.push({ x: cx, y: maxY, z: cz, scale: 0.9 });
@@ -929,26 +1186,33 @@ function extractCorridorCurbBeacons(trimMesh) {
 
 // Build weathered ruin caps (OBB-aligned), warm-gold inlay bands, sea-of-clouds-rooted
 // perimeter ruin pillars, curb-mounted guide beacon stones, crystal clusters, checkpoint halos & soft motes.
-export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniforms, { isMobilePerf = false } = {}) {
+export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTex, uniforms, { isMobilePerf = false } = {}) {
   const root = new THREE.Group();
   root.name = 'Environment_Props';
   const animatedRings = [];
   const animatedBeacons = [];
 
-  // Shared materials (instanced for crisp mobile & desktop performance)
   const stoneTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x7b8f9f,
-    roughness: 0.78,
-    metalness: 0.1,
+    color: 0xffffff,
+    map: stoneTex.trim.map,
+    normalMap: stoneTex.trim.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: stoneTex.trim.roughnessMap,
+    roughness: 0.84,
+    metalness: 0.08,
   });
-  applyZonedAtmosphereFog(stoneTrimMat, uniforms, { fogScale: 0.85 });
+  applyZonedAtmosphereFog(stoneTrimMat, uniforms, { worldPlanarStone: true, stoneRepeat: 0.36, fogScale: 0.88 });
 
   const capStoneMat = new THREE.MeshStandardMaterial({
-    color: 0xd0d9dd,
-    roughness: 0.78,
+    color: 0xe6eae8,
+    map: stoneTex.cliff.map,
+    normalMap: stoneTex.cliff.normalMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughnessMap: stoneTex.cliff.roughnessMap,
+    roughness: 0.86,
     metalness: 0.06,
   });
-  applyZonedAtmosphereFog(capStoneMat, uniforms, { fogScale: 0.84 });
+  applyZonedAtmosphereFog(capStoneMat, uniforms, { worldPlanarStone: true, stoneRepeat: 0.24, fogScale: 0.85 });
 
   const goldInlayMat = new THREE.MeshStandardMaterial({
     color: 0xe6b55d,
@@ -964,6 +1228,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     transparent: true,
     opacity: 0.95,
   });
+  applyZonedAtmosphereFog(goldGlowMat, uniforms, { useNormals: false, fogScale: 0.55 });
 
   const cyanCrystalMat = new THREE.MeshStandardMaterial({
     color: 0x7dd3fc,
@@ -972,6 +1237,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     roughness: 0.18,
     metalness: 0.1,
   });
+  applyZonedAtmosphereFog(cyanCrystalMat, uniforms, { fogScale: 0.75 });
 
   const goldCrystalMat = new THREE.MeshStandardMaterial({
     color: 0xfcd34d,
@@ -980,8 +1246,9 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     roughness: 0.2,
     metalness: 0.15,
   });
+  applyZonedAtmosphereFog(goldCrystalMat, uniforms, { fogScale: 0.75 });
 
-  // 1. Dress existing grey obstacle blocks & Boss Sanctum pillars with flush OBB-aligned trim (ZERO new collision!)
+  // 1. Dress existing obstacle blocks & Boss Sanctum pillars with flush OBB-aligned stone trim
   if (pillarMesh) {
     const comps = extractPillarComponents(pillarMesh);
     const obstacles = comps.filter((c) => c.minY > -6.5 && c.h <= 5.5);
@@ -995,20 +1262,17 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
 
       obstacles.forEach((o, i) => {
         const isTall = o.h > 3.2;
-        // Flush base plinth trim aligned with obstacle's real yaw
         dummy.position.set(o.cx, o.minY + 0.11, o.cz);
         dummy.rotation.set(0, o.yaw, 0);
-        dummy.scale.set(o.w + 0.16, 0.22, o.d + 0.16);
+        dummy.scale.set(o.w + 0.14, 0.22, o.d + 0.14);
         dummy.updateMatrix();
         capInst.setMatrixAt(i * 2, dummy.matrix);
 
-        // Sleek beveled ruin crown cap (tight overhang, never flying-saucer shaped!)
-        dummy.position.set(o.cx, o.maxY + (isTall ? 0.12 : 0.08), o.cz);
-        dummy.scale.set(o.w + 0.14, isTall ? 0.24 : 0.16, o.d + 0.14);
+        dummy.position.set(o.cx, o.maxY + (isTall ? 0.11 : 0.08), o.cz);
+        dummy.scale.set(o.w + 0.12, isTall ? 0.22 : 0.16, o.d + 0.12);
         dummy.updateMatrix();
         capInst.setMatrixAt(i * 2 + 1, dummy.matrix);
 
-        // Crisp slim warm-gold inlaid rune belt wrapping flush around the stone face
         dummy.position.set(o.cx, o.minY + (isTall ? o.h * 0.72 : o.h * 0.62), o.cz);
         dummy.scale.set(o.w + 0.06, isTall ? 0.11 : 0.08, o.d + 0.06);
         dummy.updateMatrix();
@@ -1021,7 +1285,6 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
       capInst.receiveShadow = true;
       root.add(capInst, bandInst);
 
-      // Tiny cyan mineral shard accent sitting flush on a few low obstacle corners
       const rng = mulberry32(4411);
       const shardGeo = new THREE.OctahedronGeometry(0.22, 0);
       obstacles.forEach((o) => {
@@ -1041,7 +1304,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     }
   }
 
-  // 2. Curb-mounted warm-gold guide beacon stones along foggy corridors (computed from real trim edges!)
+  // 2. Curb-mounted warm-gold guide beacon stones along foggy corridors
   const guideBeacons = extractCorridorCurbBeacons(trimMesh);
   if (guideBeacons.length > 0) {
     const postGeo = new THREE.CylinderGeometry(0.16, 0.24, 0.78, 6);
@@ -1073,7 +1336,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
       animatedBeacons.push({ index: i, x: b.x, y: b.y + 0.94 * s, z: b.z, s, phase: i * 0.53 });
 
       const sp = new THREE.Sprite(haloMat);
-      sp.scale.set(1.5, 1.5, 1);
+      sp.scale.set(1.4, 1.4, 1);
       sp.position.set(b.x, b.y + 0.94 * s, b.z);
       root.add(sp);
     });
@@ -1084,11 +1347,11 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     root.userData.orbInst = orbInst;
   }
 
-  // 3. Monumental exterior broken ruin columns rooted deep into the sea of clouds (ZERO floating!)
+  // 3. Monumental exterior broken ruin columns rooted deep into the sea of clouds
   if (PERIMETER_RUINS.length > 0) {
     const cloudBaseY = -20.5;
     const colGeo = new THREE.CylinderGeometry(0.92, 1.06, 1.0, 8);
-    const capGeo = new THREE.CylinderGeometry(1.16, 1.02, 0.36, 8);
+    const capGeo = new THREE.CylinderGeometry(1.14, 1.02, 0.36, 8);
     const colInst = new THREE.InstancedMesh(colGeo, capStoneMat, PERIMETER_RUINS.length);
     const capInst = new THREE.InstancedMesh(capGeo, stoneTrimMat, PERIMETER_RUINS.length);
     const bandInst = new THREE.InstancedMesh(new THREE.TorusGeometry(0.98, 0.08, 6, 12), goldInlayMat, PERIMETER_RUINS.length);
@@ -1097,20 +1360,17 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     PERIMETER_RUINS.forEach((ru, i) => {
       const topY = ru.y + ru.h;
       const totalH = topY - cloudBaseY;
-      // Straight column shaft emerging majestically from beneath the sea of clouds
       dummy.position.set(ru.x, cloudBaseY + totalH * 0.5, ru.z);
       dummy.rotation.set(0, i * 0.45, 0);
       dummy.scale.set(ru.r, totalH, ru.r);
       dummy.updateMatrix();
       colInst.setMatrixAt(i, dummy.matrix);
 
-      // Subtle stone collar cap slightly below broken top
       dummy.position.set(ru.x, topY - 0.16, ru.z);
       dummy.scale.set(ru.r, 1.0, ru.r);
       dummy.updateMatrix();
       capInst.setMatrixAt(i, dummy.matrix);
 
-      // Warm-gold ring accent catching oblique sunlight
       dummy.position.set(ru.x, topY - 1.35, ru.z);
       dummy.rotation.set(Math.PI / 2, 0, 0);
       dummy.scale.set(ru.r, ru.r, 1.0);
@@ -1152,7 +1412,6 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     const g = new THREE.Group();
     g.position.set(cp.x, cp.y + 0.04, cp.z);
 
-    // Outer hexagonal warm-gold ring frame sitting flush with floor
     const hexRing = new THREE.Mesh(
       new THREE.RingGeometry(2.35, 2.66, 6),
       new THREE.MeshBasicMaterial({
@@ -1166,7 +1425,6 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     hexRing.rotation.x = -Math.PI / 2;
     g.add(hexRing);
 
-    // Inner glowing cyan-white breathing aura disc
     const auraMat = new THREE.MeshBasicMaterial({
       color: 0x99ecfa,
       side: THREE.DoubleSide,
@@ -1179,7 +1437,6 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     aura.position.y = 0.02;
     g.add(aura);
 
-    // Soft floating halo ring hovering above checkpoint
     const haloMat = new THREE.MeshBasicMaterial({
       color: 0xffe4a8,
       side: THREE.DoubleSide,
@@ -1196,7 +1453,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     root.add(g);
   });
 
-  // 6. Soft circular sunlit dust motes / subtle cyan-gold wisps (using radial glow sprite texture)
+  // 6. Soft circular sunlit dust motes
   const moteCount = isMobilePerf ? 110 : 210;
   const motePos = new Float32Array(moteCount * 3);
   const moteCol = new Float32Array(moteCount * 3);
@@ -1228,7 +1485,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
     alphaTest: 0.01,
     vertexColors: true,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.72,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
@@ -1236,7 +1493,6 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, uniform
   motes.name = 'Ambient_Motes';
   root.add(motes);
 
-  // Per-frame gentle animation (very cheap CPU cost)
   const dummy = new THREE.Object3D();
   const baseY = Float32Array.from(motePos.filter((_, idx) => idx % 3 === 1));
   const update = (time) => {
@@ -1278,24 +1534,18 @@ export function createFloorGuideStrips(uniforms) {
   const stripMat = new THREE.MeshBasicMaterial({
     color: 0xfad689,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  applyZonedAtmosphereFog(stripMat, uniforms, { isFloor: false, useNormals: false, fogScale: 0.28 });
+  applyZonedAtmosphereFog(stripMat, uniforms, { isFloor: false, useNormals: false, fogScale: 0.22 });
 
-  // Carefully placed slim strips strictly inside stair/corridor centerlines (hover +0.045m, zero collision)
   const segments = [
-    // Start cliff -> Stage 1 exit slope
     [[-54.5, 1.54, 12.1], [-47.8, -0.34, 13.4]],
-    // Stage 1 -> Lookout ramp
     [[4.6, -4.92, 28.0], [15.5, -2.55, 33.8]],
-    // Center island -> Stage 2 ramp
     [[47.8, 1.56, -1.2], [53.2, 3.36, -19.5]],
     [[51.2, 3.48, -24.8], [39.8, 4.86, -35.8]],
-    // Stage 2 -> West viaduct
     [[5.8, 5.56, -59.5], [-4.8, 6.72, -67.8]],
-    // Boss Sanctum -> Summit staircase
     [[-1.8, 21.85, -24.6], [-12.4, 25.05, -31.9]],
   ];
 
@@ -1308,9 +1558,6 @@ export function createFloorGuideStrips(uniforms) {
     const m = new THREE.Mesh(geo, stripMat);
     m.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.05, (a[2] + b[2]) * 0.5);
     const dir = new THREE.Vector3(dx, dy, dz).normalize();
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    m.quaternion.copy(quat);
-    // Slight adjustment so ribbon face points upward
     const up = new THREE.Vector3(0, 1, 0);
     const right = new THREE.Vector3().crossVectors(dir, up).normalize();
     const trueNormal = new THREE.Vector3().crossVectors(right, dir).normalize();
