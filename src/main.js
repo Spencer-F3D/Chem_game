@@ -135,7 +135,7 @@ class BondQuestApp {
 
     this.collisionGrid = extracted.grid;
     this.worldLoaded = true;
-    this.world.setWorldGLTF(gltf.scene);
+    this.world.setWorldGLTF(gltf.scene, WORLD_MAP_LAYOUT.checkpoints);
     this.cameraRig.useWideOrbit = true;
     this.allColliders = [];
     this._setupWorldEntities();
@@ -800,6 +800,7 @@ class BondQuestApp {
 
     if (this.state.mode === 'title') {
       this.cameraRig.updateTitleOrbit(rawDt);
+      this.world.updateFX(rawDt);
       this.world.render();
       requestAnimationFrame((n) => this._loop(n));
       return;

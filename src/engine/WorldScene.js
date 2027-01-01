@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { CAMERA } from '../config/constants.js';
+import {
+  applyZonedAtmosphereFog,
+  buildEnvironmentProps,
+  createAtmosphereUniforms,
+  createCloudSea,
+  createFloorGuideStrips,
+  createSkyDome,
+  createStoneTextures,
+} from './EnvironmentArt.js';
 
 function detectMobilePerf() {
   if (typeof window === 'undefined') return false;
@@ -31,19 +40,33 @@ export class WorldScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = this.isMobilePerf ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.04;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b1220);
-    this.scene.fog = new THREE.FogExp2(0x0b1220, 0.0042);
+    this.scene.background = new THREE.Color(0xcde5ed);
+    this.scene.fog = null;
 
     const aspect = w / Math.max(1, h);
     const fov = aspect < 0.95 ? (CAMERA.portraitFov ?? 68) : (CAMERA.landscapeFov ?? 56);
-    this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 450);
+    this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 740);
 
     // Shared FX geometries to avoid mobile GPU/GC spikes during combat
     this._sparkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
     this._shockwaveGeo = new THREE.RingGeometry(0.65, 1.0, this.isMobilePerf ? 24 : 36);
+
+    // Shared sky / sea-of-clouds / zoned fog uniforms
+    this.atmoUniforms = createAtmosphereUniforms();
+    this.envTime = 0;
+    this.envPropsUpdater = null;
+
+    this.skyDome = createSkyDome(this.atmoUniforms);
+    this.scene.add(this.skyDome);
+
+    this.cloudSea = createCloudSea(this.atmoUniforms);
+    this.scene.add(this.cloudSea);
+
+    this.envPropsGroup = new THREE.Group();
+    this.scene.add(this.envPropsGroup);
 
     this._setupLights();
     this._setupFloor();
@@ -78,74 +101,185 @@ export class WorldScene {
   }
 
   _setupLights() {
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95);
+    // Cool-base, warm-sunlight rig: crisp morning cyan-white sky light + oblique warm golden key
+    const hemi = new THREE.HemisphereLight(0xdff4fb, 0x5c7385, 1.12);
     this.scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(0xffffff, 1.25);
-    dir.position.set(55, 92, 48);
+    const dir = new THREE.DirectionalLight(0xffca7a, 1.78);
+    dir.position.set(-76, 56, 74);
     dir.castShadow = true;
     const shadowSize = this.isMobilePerf ? 1024 : 2048;
     dir.shadow.mapSize.set(shadowSize, shadowSize);
-    dir.shadow.camera.near = 5;
-    dir.shadow.camera.far = 280;
-    dir.shadow.camera.left = -110;
-    dir.shadow.camera.right = 110;
-    dir.shadow.camera.top = 110;
-    dir.shadow.camera.bottom = -110;
-    dir.shadow.bias = -0.0006;
+    dir.shadow.camera.near = 8;
+    dir.shadow.camera.far = 310;
+    dir.shadow.camera.left = -120;
+    dir.shadow.camera.right = 120;
+    dir.shadow.camera.top = 120;
+    dir.shadow.camera.bottom = -120;
+    dir.shadow.bias = -0.0005;
+    dir.shadow.normalBias = 0.035;
     this.scene.add(dir);
 
-    const rim = new THREE.DirectionalLight(0x38bdf8, 0.42);
-    rim.position.set(-70, 42, -65);
+    // Morning cyan rim light opposite the warm key for sculptural cool/warm separation
+    const rim = new THREE.DirectionalLight(0x88d4ea, 0.58);
+    rim.position.set(82, 48, -78);
     this.scene.add(rim);
   }
 
   _setupFloor() {
-    // Matte dark floor plane (hidden when world.glb is active)
+    // Soft alabaster-stone fallback plane (hidden when world.glb is active)
     this.whiteboxFloorGroup = new THREE.Group();
+    const fallbackMat = new THREE.MeshStandardMaterial({ color: 0xcbd7dc, roughness: 0.84, metalness: 0.04 });
+    applyZonedAtmosphereFog(fallbackMat, this.atmoUniforms, { fogScale: 0.55 });
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(160, 220),
-      new THREE.MeshStandardMaterial({ color: 0x111a2c, roughness: 0.92, metalness: 0.05 }),
+      fallbackMat,
     );
     plane.rotation.x = -Math.PI / 2;
     plane.position.set(0, 0, -52);
     plane.receiveShadow = true;
     this.whiteboxFloorGroup.add(plane);
 
-    // Crisp 2m grid
-    const grid = new THREE.GridHelper(160, 80, 0x334155, 0x1e293b);
+    // Soft stone seam grid
+    const grid = new THREE.GridHelper(160, 80, 0x8ea2b0, 0xb2c2cb);
     grid.position.set(0, 0.015, -52);
     this.whiteboxFloorGroup.add(grid);
     this.scene.add(this.whiteboxFloorGroup);
   }
 
-  setWorldGLTF(gltfScene) {
+  setWorldGLTF(gltfScene, checkpoints = []) {
     this.worldModelGroup.clear();
     this.staticGroup.clear();
+    this.envPropsGroup.clear();
+    this.envPropsUpdater = null;
     if (this.whiteboxFloorGroup) this.whiteboxFloorGroup.visible = false;
 
-    this.scene.background = new THREE.Color(0x0d1526);
-    this.scene.fog = new THREE.FogExp2(0x0d1526, 0.0028);
+    this.scene.background = new THREE.Color(0xcde5ed);
+    this.scene.fog = null;
+
+    const stoneTex = createStoneTextures();
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    [stoneTex.floor.map, stoneTex.floor.roughnessMap, stoneTex.jumpMap, stoneTex.checkpointMap].forEach((tx) => {
+      if (tx) tx.anisotropy = maxAniso;
+    });
+
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex.floor.map,
+      roughnessMap: stoneTex.floor.roughnessMap,
+      roughness: 0.86,
+      metalness: 0.04,
+    });
+    applyZonedAtmosphereFog(floorMat, this.atmoUniforms, { isFloor: true, fogScale: 0.88 });
+
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: 0x6f8394,
+      roughness: 0.84,
+      metalness: 0.06,
+    });
+    applyZonedAtmosphereFog(sideMat, this.atmoUniforms, { fogScale: 0.96 });
+
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4a5c,
+      roughness: 0.72,
+      metalness: 0.14,
+    });
+    applyZonedAtmosphereFog(trimMat, this.atmoUniforms, { fogScale: 0.92 });
+
+    const stairTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x435365,
+      roughness: 0.72,
+      metalness: 0.15,
+    });
+    applyZonedAtmosphereFog(stairTrimMat, this.atmoUniforms, { fogScale: 0.92 });
+
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: 0x8998a3,
+      roughness: 0.82,
+      metalness: 0.08,
+    });
+    applyZonedAtmosphereFog(pillarMat, this.atmoUniforms, { fogScale: 0.94 });
+
+    const jumpPadMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex.jumpMap,
+      roughness: 0.74,
+      metalness: 0.08,
+    });
+    applyZonedAtmosphereFog(jumpPadMat, this.atmoUniforms, { fogScale: 0.82 });
+
+    const jumpSideMat = new THREE.MeshStandardMaterial({
+      color: 0xb8904d,
+      roughness: 0.76,
+      metalness: 0.14,
+    });
+    applyZonedAtmosphereFog(jumpSideMat, this.atmoUniforms, { fogScale: 0.86 });
+
+    const cpMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: stoneTex.checkpointMap,
+      emissive: 0x58a9bd,
+      emissiveIntensity: 0.26,
+      roughness: 0.56,
+      metalness: 0.16,
+    });
+    applyZonedAtmosphereFog(cpMat, this.atmoUniforms, { fogScale: 0.55 });
+
+    const portalMat = new THREE.MeshStandardMaterial({
+      color: 0xde8a1e,
+      emissive: 0x995308,
+      emissiveIntensity: 0.32,
+      roughness: 0.42,
+      metalness: 0.42,
+    });
+    applyZonedAtmosphereFog(portalMat, this.atmoUniforms, { fogScale: 0.65 });
 
     let trimMesh = null;
     let stairTrimMesh = null;
+    let pillarMesh = null;
     gltfScene.traverse((obj) => {
       if (!obj.isMesh) return;
       if (obj.name.startsWith('COL_')) {
         obj.visible = false;
         return;
       }
-      if (obj.name === 'Visual_Solid_Trim') trimMesh = obj;
-      if (obj.name === 'Visual_Solid_StairTrim') stairTrimMesh = obj;
       obj.castShadow = true;
       obj.receiveShadow = true;
-      if (obj.material) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (m.map) {
-            m.map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-          }
-        });
+      switch (obj.name) {
+        case 'Visual_Grid_Floor':
+          obj.material = floorMat;
+          obj.castShadow = false;
+          break;
+        case 'Visual_Solid_SlabSide':
+          obj.material = sideMat;
+          break;
+        case 'Visual_Solid_Trim':
+          obj.material = trimMat;
+          trimMesh = obj;
+          break;
+        case 'Visual_Solid_StairTrim':
+          obj.material = stairTrimMat;
+          stairTrimMesh = obj;
+          break;
+        case 'Visual_Solid_Pillar':
+          obj.material = pillarMat;
+          pillarMesh = obj;
+          break;
+        case 'Visual_Grid_JumpPad':
+          obj.material = jumpPadMat;
+          break;
+        case 'Visual_Solid_JumpSide':
+          obj.material = jumpSideMat;
+          break;
+        case 'Visual_Grid_Checkpoint':
+          obj.material = cpMat;
+          obj.castShadow = false;
+          break;
+        case 'Visual_Solid_Portal':
+          obj.material = portalMat;
+          break;
+        default:
+          break;
       }
     });
 
@@ -154,6 +288,16 @@ export class WorldScene {
     if (trimMesh) {
       this._stitchTrimCorners(trimMesh, stairTrimMesh);
     }
+
+    // Build ruin props, curb-mounted beacon guides, crystal clusters, checkpoint halos & soft motes
+    const props = buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, this.atmoUniforms, {
+      isMobilePerf: this.isMobilePerf,
+    });
+    this.envPropsGroup.add(props.group);
+    this.envPropsUpdater = props.update;
+
+    const strips = createFloorGuideStrips(this.atmoUniforms);
+    this.envPropsGroup.add(strips);
   }
 
   // Seal open corner gaps between dark slate curb/trim bars (Visual_Solid_Trim)
@@ -428,6 +572,15 @@ export class WorldScene {
   }
 
   updateFX(dt) {
+    this.envTime += dt;
+    this.atmoUniforms.uTime.value = this.envTime;
+    if (this.envPropsUpdater) {
+      this.envPropsUpdater(this.envTime);
+    }
+    if (this.skyDome) {
+      this.skyDome.position.copy(this.camera.position);
+    }
+
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
       sw.life -= dt;
@@ -474,6 +627,9 @@ export class WorldScene {
   }
 
   render() {
+    if (this.skyDome) {
+      this.skyDome.position.copy(this.camera.position);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

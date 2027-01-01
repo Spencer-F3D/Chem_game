@@ -217,49 +217,62 @@ export class AssetManager {
       return { root, coreMat: screenMat, ringMat: ring.material };
     }
 
-    // Default: Stage Gate Portal
-    const pillarGeo = new THREE.BoxGeometry(0.45, 3.6, 0.45);
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.3 });
+    // Default: Stage Gate Portal (ruin stone arch with crisp emissive veil)
+    const pillarGeo = new THREE.BoxGeometry(0.52, 3.65, 0.52);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.62, metalness: 0.2 });
     const left = new THREE.Mesh(pillarGeo, pillarMat);
-    left.position.set(-1.5, 1.8, 0);
+    left.position.set(-1.55, 1.82, 0);
     left.castShadow = true;
     const right = new THREE.Mesh(pillarGeo, pillarMat);
-    right.position.set(1.5, 1.8, 0);
+    right.position.set(1.55, 1.82, 0);
     right.castShadow = true;
-    const top = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.45, 0.55), pillarMat);
-    top.position.set(0, 3.65, 0);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.5, 0.66), pillarMat);
+    top.position.set(0, 3.7, 0);
     top.castShadow = true;
 
+    const goldCapMat = new THREE.MeshStandardMaterial({
+      color: 0xe6b55d,
+      emissive: 0xc27b1d,
+      emissiveIntensity: 0.3,
+      roughness: 0.38,
+      metalness: 0.5,
+    });
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.14, 0.74), goldCapMat);
+    capTop.position.set(0, 3.98, 0);
+
     const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xef4444,
+      color: 0xe11d48,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.56,
       side: THREE.DoubleSide,
     });
-    const core = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 3.35), coreMat);
+    const core = new THREE.Mesh(new THREE.PlaneGeometry(2.58, 3.35), coreMat);
     core.position.set(0, 1.72, 0);
 
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xef4444,
+      color: 0xe11d48,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.72,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.75, 2.0, 32), ringMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.78, 2.08, 32), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.04;
 
-    root.add(left, right, top, core, ring);
+    root.add(left, right, top, capTop, core, ring);
     return { root, coreMat, ringMat };
   }
 
-  // Oriented energy seal wall for stage exits & gold shortcut portals
-  createSealWallVisual({ width = 5.0, height = 4.0, color = 0xf43f5e, opacity = 0.34 } = {}) {
+  // Oriented energy seal wall for stage exits & gold shortcut portals (high contrast in sunlit sky)
+  createSealWallVisual({ width = 5.0, height = 4.0, color = 0xe11d48, opacity = 0.42 } = {}) {
     const root = new THREE.Group();
+    const isGold = color === 0xf59e0b;
+    const tunedColor = isGold ? 0xd97706 : 0xe11d48;
+    const tunedOpacity = Math.min(0.58, opacity + 0.1);
     const planeMat = new THREE.MeshBasicMaterial({
-      color,
+      color: tunedColor,
       transparent: true,
-      opacity,
+      opacity: tunedOpacity,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -267,17 +280,32 @@ export class AssetManager {
     plane.position.y = height * 0.5;
     root.add(plane);
 
-    const frameMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
+    // Subtle crisp vertical rune bars so seals pop cleanly against bright cyan-gold cloudscape
+    const barMat = new THREE.MeshBasicMaterial({
+      color: isGold ? 0xfef08a : 0xfda4af,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    const stride = isGold ? 1.55 : 2.1;
+    const count = Math.max(2, Math.floor(width / stride));
+    for (let i = 0; i < count; i++) {
+      const rx = -width * 0.5 + ((i + 0.5) / count) * width;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, height, 0.09), barMat);
+      rib.position.set(rx, height * 0.5, 0);
+      root.add(rib);
+    }
+
+    const frameMat = new THREE.LineBasicMaterial({ color: isGold ? 0xb45309 : 0x9f1239, transparent: true, opacity: 0.95 });
     const frame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, 0.08)),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, 0.1)),
       frameMat,
     );
     frame.position.y = height * 0.5;
     root.add(frame);
 
-    const barMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.72 });
-    const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.14, 0.18), barMat);
-    bottomBar.position.y = 0.07;
+    const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, 0.24), barMat);
+    bottomBar.position.y = 0.09;
     root.add(bottomBar);
 
     return { root, planeMat, frameMat, barMat };

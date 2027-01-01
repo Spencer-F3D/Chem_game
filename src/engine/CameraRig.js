@@ -40,12 +40,12 @@ export class CameraRig {
   }
 
   updateTitleOrbit(dt) {
-    this.titleAngle += dt * 0.12;
+    this.titleAngle += dt * 0.1;
     if (this.useWideOrbit) {
-      const cx = -12 + Math.sin(this.titleAngle) * 112;
-      const cz = 4 + Math.cos(this.titleAngle) * 118;
-      this.camera.position.set(cx, 56, cz);
-      this.camera.lookAt(-6, 8, 4);
+      const cx = -12 + Math.sin(this.titleAngle) * 116;
+      const cz = 4 + Math.cos(this.titleAngle) * 122;
+      this.camera.position.set(cx, 44, cz);
+      this.camera.lookAt(-6, 7, 4);
       return;
     }
     const cx = Math.sin(this.titleAngle) * 26;

@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.5.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.6.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -37,6 +37,11 @@
   - `manifest.webmanifest` 設為 `"orientation": "landscape"`；`Fullscreen.js` 新增 `lockLandscapeSafe()`、`isPortraitViewport()`、`onOrientationChange()`；觸控裝置處於直屏時自動以 `#fullscreenGuard`（附動態旋轉提示圖示）暫停並要求轉為橫屏與全螢幕。
   - 全部主路出口封印牆重新對齊 `world.glb` 出口通道邊緣，增設 `seal-boss-approach`（共 4 道紅牆）、加寬至 `13.2–14.0m`／加高至 `9.2–10.2m`／厚度 `1.2m` 並加裝左右能量側翼牆；6 座金色捷徑門擴寬至 `6.8×6.8m` 覆蓋石柱與門楣；`resolveActorVsSealWalls` 升級掃掠防衝刺穿牆（`prevX/prevZ`），並加入未解鎖終點區彈回保險。
   - `WorldScene._stitchTrimCorners()` 在載入 `world.glb` 後以單一 `InstancedMesh`（共用原生 `Solid_Trim` 材質）自動縫合所有平台邊緣護邊與轉角缺口。
+- **Phase 2A.5（`v2.6.0`）— 清晨雲海與黃昏暖金斜光秘境試煉場升級（`EnvironmentArt.js`）**
+  - 移除純深藍黑虛空背景與塑膠測試格，改用自訂 GLSL 漸層天空穹頂（清晨青藍天頂、地平線暖金斜光微暈、薄紗雲紋）與雙層流動青白雲海＋外圍柔雲環帶。
+  - 建立「冷底暖光」光照（清爽青白半球光＋斜射暖金主光＋清晨青藍輪廓光）與自訂 GLSL 高度色溫分區霧氣（`uArenas` 內零霧清澈、通道與懸崖外側淡青白薄霧、高處聖殿暖金霞霧比例拉高）。
+  - 升級 `Visual_Grid_Floor` 為淡青灰／米白石板貼圖與戰場同心圓廣場幾何紋理（偶綴微細淡青微光）；加深 `Visual_Solid_Trim` / `StairTrim` 石材色差標示落崖邊界；強化紅牆與琥珀金捷徑門的符文光帶辨識度；將 5 處綠色六角檢查點美化為帶暖金／青白光暈的遺跡台座。
+  - 為 14 個低矮障礙方塊與 4 根聖殿柱加上石質頂帽、基座、暖金刻線與微晶（不改動 `COL_*` 碰撞）；於通道邊緣新增低矮暖金導引石與細光帶、於外圍護欄外側點綴半截遺跡殘柱、小晶簇與飄浮微光粒子。
 
 ---
 
