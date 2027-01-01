@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.7.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.8.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -46,6 +46,10 @@
   - 將 `WorldScene._stitchTrimCorners()` 從外凸矩形長方體改為 OBB 精準量測真實斷面寬高之等寬八角石質轉角柱，並於高低護邊交界處嚴格切齊低護邊頂面，徹底消除平台轉角凸出黑方塊。
   - 升級 `createStoneTextures()` 為 Tileable fBm 自然岩石紋理（淡灰石灰岩錯縫石板、深青灰玄武岩護邊、分層岩壁、暖砂岩跳石＋ roughnessMap＋世界座標連續無縫採樣與微浮雕 bump 計算），徹底消除塑膠方格感與跨面 UV 接縫。
   - 新增動態玩家位置驅動沉浸式走廊濃霧（`uPlayerPos`、`uInCorridor`、`Corridor_Mist_Veil`）：在戰鬥平台內保持清澈視野與雲海全景；進入過渡通道／樓梯／高架橋時，平滑遮蔽所有其他平台、橋墩與高低層結構（`fogAmt = 1.0`），僅顯示腳下通道石板地面與暖金導引微光。
+- **Phase 2A.7（`v2.8.0`）— 9 項進階渲染技術、無縫護邊缺口銜接與每平台嚴格隔離霧氣**
+  - 完整實作：Procedural Noise、Normal Mapping（Sobel RGB `normalMap`）、Roughness Map、Ambient Occlusion（Crevice + Contact AO）、Soft Directional Shadows（`PCFSoftShadowMap` `radius = 3.2`）、Subsurface Scattering、真實 `Reflector` 平面反射微潤石鏡、雙色 Fresnel Rim Light、Volumetric Fog（Mie 前向散射＋流動霧紋＋斜射光束）。
+  - `WorldScene._stitchTrimCorners()` 端點配對上限擴大至 `1.95m`（含 `0.62–1.76m` 實測斷口），改用等寬等高銜接石樑＋八角轉角柱一次無縫接齊。
+  - 重構隔離霧氣（`uIsolateEnabled`、`uActiveArenaIdx`、`uActiveArenaCenter`、`Isolation_Volumetric_Mist`）並同步套用至 `dynamicGroup` 敵人／門框／寶箱／封印牆：遊玩中從**任何平台皆看不到其他平台**，僅能看到當前平台與下一個可行路線的 `6.8–14.5m`。
 
 ---
 

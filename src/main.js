@@ -6,7 +6,7 @@ import { ARENA_BLOCKS, SANDBOX_STATIONS, STAGE_BARRIERS, STAGES, WORLD_MAP_LAYOU
 import { AssetManager } from './engine/AssetManager.js';
 import { SoundFX } from './engine/Audio.js';
 import { CameraRig } from './engine/CameraRig.js';
-import { isPointInArena } from './engine/EnvironmentArt.js';
+import { ARENA_ZONES, findActiveArenaIndex } from './engine/EnvironmentArt.js';
 import {
   isEffectivelyFullscreen,
   isFullscreenSupported,
@@ -102,14 +102,27 @@ class BondQuestApp {
       }),
       trimStitchCount: () => this.world.trimStitchCount || 0,
       setCorridorFog: (val) => {
-        this.world.atmoUniforms.uInCorridor.value = val;
-        this.world.atmoUniforms.uPlayerPos.value.set(this.player.x, this.player.y, this.player.z);
-        if (this.world.corridorMistVeil) {
-          this.world.corridorMistVeil.position.set(this.player.x, this.player.y, this.player.z);
-          this.world.corridorMistVeil.visible = val > 0.01;
+        const idx = val >= 0.5 ? -1 : findActiveArenaIndex(this.player.x, this.player.y, this.player.z);
+        this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, idx, true, 1.0);
+        this.world.atmoUniforms.uIsolateEnabled.value = 1.0;
+        this.world.atmoUniforms.uActiveArenaIdx.value = idx;
+        if (idx >= 0 && ARENA_ZONES[idx]) {
+          const a = ARENA_ZONES[idx];
+          this.world.atmoUniforms.uActiveArenaCenter.value.set(a.x, a.y, a.z, a.r);
+          this.world.isoMistCurrentRadius = a.r + 14.5;
+          this.world.isoMistCurrentCenter.set(a.x, a.y, a.z);
+        } else {
+          this.world.isoMistCurrentRadius = 16.2;
+          this.world.isoMistCurrentCenter.set(this.player.x, this.player.y, this.player.z);
         }
+        if (this.world.isoMistDome) {
+          this.world.isoMistDome.visible = true;
+          this.world.isoMistDome.position.copy(this.world.isoMistCurrentCenter);
+          this.world.isoMistDome.scale.setScalar(this.world.isoMistCurrentRadius);
+        }
+        this._syncSealWallVisibility(idx);
       },
-      inCorridor: () => this.world.atmoUniforms.uInCorridor.value,
+      inCorridor: () => this.world.atmoUniforms.uActiveArenaIdx.value < 0 ? 1 : 0,
       setTouchMode: (mode) => {
         this.input.setTouchModeOverride(mode);
         this._syncTouchMode();
@@ -505,6 +518,8 @@ class BondQuestApp {
           });
         });
       }
+      this.world.applyAtmosphereToObject(this.world.dynamicGroup, { rimStrength: 0.34, sssStrength: 0.1 });
+      this.world.applyAtmosphereToObject(this.player.mesh, { rimStrength: 0.38, sssStrength: 0.08 });
       return;
     }
 
@@ -628,6 +643,24 @@ class BondQuestApp {
     if (this.state.isSandbox) return true;
     if (item.stageIndex === -1) return true;
     return this._stageEnemiesAlive(item.stageIndex) === 0;
+  }
+
+  _syncSealWallVisibility(activeArenaIdx) {
+    if (!this.worldLoaded) return;
+    const refX = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].x : this.player.x;
+    const refY = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].y : this.player.y;
+    const refZ = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].z : this.player.z;
+    const maxDist = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].r + 11.5 : 15.0;
+    for (const sw of this.sealWalls) {
+      if (!sw.visual) continue;
+      if (!sw.active) {
+        sw.visual.root.visible = false;
+        continue;
+      }
+      const d = Math.hypot(sw.x - refX, sw.z - refZ);
+      const dy = Math.abs(sw.y - refY);
+      sw.visual.root.visible = d <= maxDist && dy <= 7.5;
+    }
   }
 
   _updateInteractableVisuals() {
@@ -810,7 +843,7 @@ class BondQuestApp {
 
     if (this.state.mode === 'title') {
       this.cameraRig.updateTitleOrbit(rawDt);
-      this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, 0.0, rawDt);
+      this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, -1, false, rawDt);
       this.world.updateFX(rawDt);
       this.world.render();
       requestAnimationFrame((n) => this._loop(n));
@@ -1048,9 +1081,10 @@ class BondQuestApp {
 
     this.cameraRig.update(dt, this.player, look, this.allColliders, this.collisionGrid);
 
-    // Update immersive corridor mist shroud: clear inside arenas, total shroud in corridors!
-    const inCorrTarget = this.worldLoaded && !isPointInArena(this.player.x, this.player.y, this.player.z) ? 1.0 : 0.0;
-    this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, inCorrTarget, dt);
+    // Strict per-platform isolation fog: ONLY current platform + 6.8–14.5m next reachable route visible!
+    const activeArenaIdx = this.worldLoaded ? findActiveArenaIndex(this.player.x, this.player.y, this.player.z) : -1;
+    this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, activeArenaIdx, this.worldLoaded, dt);
+    this._syncSealWallVisibility(activeArenaIdx);
 
     // Project alive enemy HP bars (damaged enemies or bosses within range)
     const vv = window.visualViewport;

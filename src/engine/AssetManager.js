@@ -248,6 +248,7 @@ export class AssetManager {
     });
     const core = new THREE.Mesh(new THREE.PlaneGeometry(2.58, 3.35), coreMat);
     core.position.set(0, 1.72, 0);
+    core.renderOrder = 8;
 
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xe11d48,
@@ -258,6 +259,7 @@ export class AssetManager {
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.78, 2.08, 32), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.04;
+    ring.renderOrder = 8;
 
     root.add(left, right, top, capTop, core, ring);
     return { root, coreMat, ringMat };
@@ -278,6 +280,7 @@ export class AssetManager {
     });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), planeMat);
     plane.position.y = height * 0.5;
+    plane.renderOrder = 8;
     root.add(plane);
 
     // Subtle crisp vertical rune bars so seals pop cleanly against bright cyan-gold cloudscape
@@ -293,6 +296,7 @@ export class AssetManager {
       const rx = -width * 0.5 + ((i + 0.5) / count) * width;
       const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, height, 0.09), barMat);
       rib.position.set(rx, height * 0.5, 0);
+      rib.renderOrder = 9;
       root.add(rib);
     }
 
@@ -302,10 +306,12 @@ export class AssetManager {
       frameMat,
     );
     frame.position.y = height * 0.5;
+    frame.renderOrder = 10;
     root.add(frame);
 
     const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, 0.24), barMat);
     bottomBar.position.y = 0.09;
+    bottomBar.renderOrder = 9;
     root.add(bottomBar);
 
     return { root, planeMat, frameMat, barMat };

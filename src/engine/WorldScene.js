@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { CAMERA } from '../config/constants.js';
 import {
+  ARENA_ZONES,
   applyZonedAtmosphereFog,
   buildEnvironmentProps,
   createAtmosphereUniforms,
   createCloudSea,
-  createCorridorMistVeil,
   createFloorGuideStrips,
+  createIsolationMistDome,
+  createPlanarReflectionDisc,
   createSkyDome,
   createStoneTextures,
+  createVolumetricSunShafts,
 } from './EnvironmentArt.js';
 
 function detectMobilePerf() {
@@ -39,7 +42,7 @@ export class WorldScene {
     const { w, h } = this._getViewportSize();
     this.renderer.setSize(w, h, false);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = this.isMobilePerf ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
 
@@ -66,8 +69,18 @@ export class WorldScene {
     this.cloudSea = createCloudSea(this.atmoUniforms);
     this.scene.add(this.cloudSea);
 
-    this.corridorMistVeil = createCorridorMistVeil(this.atmoUniforms);
-    this.scene.add(this.corridorMistVeil);
+    this.sunShafts = createVolumetricSunShafts(this.atmoUniforms);
+    this.scene.add(this.sunShafts);
+
+    this.isoMistDome = createIsolationMistDome(this.atmoUniforms);
+    this.isoMistDome.visible = false;
+    this.isoMistCurrentRadius = 26;
+    this.isoMistCurrentCenter = new THREE.Vector3(-66, 2, 10);
+    this.scene.add(this.isoMistDome);
+
+    this.planarReflector = createPlanarReflectionDisc({ isMobilePerf: this.isMobilePerf });
+    this.planarReflector.visible = false;
+    this.scene.add(this.planarReflector);
 
     this.envPropsGroup = new THREE.Group();
     this.scene.add(this.envPropsGroup);
@@ -120,8 +133,9 @@ export class WorldScene {
     dir.shadow.camera.right = 120;
     dir.shadow.camera.top = 120;
     dir.shadow.camera.bottom = -120;
-    dir.shadow.bias = -0.0005;
-    dir.shadow.normalBias = 0.035;
+    dir.shadow.bias = -0.00045;
+    dir.shadow.normalBias = 0.032;
+    dir.shadow.radius = 3.2;
     this.scene.add(dir);
 
     // Morning cyan rim light opposite the warm key for sculptural cool/warm separation
@@ -176,6 +190,8 @@ export class WorldScene {
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex.floor.map,
+      normalMap: stoneTex.floor.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: stoneTex.floor.roughnessMap,
       roughness: 0.88,
       metalness: 0.03,
@@ -185,11 +201,15 @@ export class WorldScene {
       worldPlanarStone: true,
       stoneRepeat: 0.28,
       fogScale: 0.88,
+      sssStrength: 0.04,
+      rimStrength: 0.14,
     });
 
     const sideMat = new THREE.MeshStandardMaterial({
       color: 0xd4dcdf,
       map: stoneTex.cliff.map,
+      normalMap: stoneTex.cliff.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: stoneTex.cliff.roughnessMap,
       roughness: 0.90,
       metalness: 0.04,
@@ -198,11 +218,15 @@ export class WorldScene {
       worldPlanarStone: true,
       stoneRepeat: 0.22,
       fogScale: 0.96,
+      sssStrength: 0.04,
+      rimStrength: 0.22,
     });
 
     const trimMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex.trim.map,
+      normalMap: stoneTex.trim.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: stoneTex.trim.roughnessMap,
       roughness: 0.82,
       metalness: 0.08,
@@ -211,11 +235,15 @@ export class WorldScene {
       worldPlanarStone: true,
       stoneRepeat: 0.42,
       fogScale: 0.92,
+      sssStrength: 0.05,
+      rimStrength: 0.30,
     });
 
     const stairTrimMat = new THREE.MeshStandardMaterial({
       color: 0xf0f4f5,
       map: stoneTex.trim.map,
+      normalMap: stoneTex.trim.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: stoneTex.trim.roughnessMap,
       roughness: 0.82,
       metalness: 0.08,
@@ -224,11 +252,15 @@ export class WorldScene {
       worldPlanarStone: true,
       stoneRepeat: 0.42,
       fogScale: 0.92,
+      sssStrength: 0.05,
+      rimStrength: 0.30,
     });
 
     const pillarMat = new THREE.MeshStandardMaterial({
       color: 0xe6eaea,
       map: stoneTex.cliff.map,
+      normalMap: stoneTex.cliff.normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: stoneTex.cliff.roughnessMap,
       roughness: 0.86,
       metalness: 0.05,
@@ -237,16 +269,20 @@ export class WorldScene {
       worldPlanarStone: true,
       stoneRepeat: 0.24,
       fogScale: 0.94,
+      sssStrength: 0.06,
+      rimStrength: 0.26,
     });
 
     const jumpPadMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: stoneTex.jump.map,
+      normalMap: stoneTex.jump.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: stoneTex.jump.roughnessMap,
       roughness: 0.80,
       metalness: 0.06,
     });
-    applyZonedAtmosphereFog(jumpPadMat, this.atmoUniforms, { fogScale: 0.82 });
+    applyZonedAtmosphereFog(jumpPadMat, this.atmoUniforms, { fogScale: 0.82, sssStrength: 0.14, rimStrength: 0.28 });
 
     const jumpSideMat = new THREE.MeshStandardMaterial({
       color: 0xdec493,
@@ -346,21 +382,68 @@ export class WorldScene {
     this.envPropsGroup.add(strips);
   }
 
-  // Smoothly update player position & corridor-shroud mist state each frame
-  setPlayerAtmosphere(x, y, z, inCorridorTarget, dt = 0.016) {
+  // Smoothly update player position, active platform isolation shroud & planar dew mirror
+  setPlayerAtmosphere(x, y, z, activeArenaIdx, isolateEnabled, dt = 0.016) {
     this.atmoUniforms.uPlayerPos.value.set(x, y, z);
-    const cur = this.atmoUniforms.uInCorridor.value;
-    const rate = inCorridorTarget > cur ? 3.2 : 2.6;
-    const next = cur + (inCorridorTarget - cur) * (1 - Math.exp(-rate * dt));
-    this.atmoUniforms.uInCorridor.value = Math.abs(next - inCorridorTarget) < 0.002 ? inCorridorTarget : next;
-    if (this.corridorMistVeil) {
-      this.corridorMistVeil.position.set(x, y, z);
-      this.corridorMistVeil.visible = this.atmoUniforms.uInCorridor.value > 0.01;
+    const isoTarget = isolateEnabled ? 1.0 : 0.0;
+    const curIso = this.atmoUniforms.uIsolateEnabled.value;
+    const nextIso = curIso + (isoTarget - curIso) * (1 - Math.exp(-5.0 * dt));
+    this.atmoUniforms.uIsolateEnabled.value = Math.abs(nextIso - isoTarget) < 0.004 ? isoTarget : nextIso;
+    this.atmoUniforms.uActiveArenaIdx.value = activeArenaIdx;
+
+    if (activeArenaIdx >= 0 && ARENA_ZONES[activeArenaIdx]) {
+      const a = ARENA_ZONES[activeArenaIdx];
+      this.atmoUniforms.uActiveArenaCenter.value.set(a.x, a.y, a.z, a.r);
+      // Park real Planar Reflection dew mirror on the active arena plaza center
+      if (this.planarReflector) {
+        this.planarReflector.visible = true;
+        this.planarReflector.position.set(a.x, a.y + 0.05, a.z);
+      }
+      // Volumetric mist dome encircles player's OWN platform + 14.5m next exit route
+      const targetR = a.r + 14.5;
+      this.isoMistCurrentRadius += (targetR - this.isoMistCurrentRadius) * (1 - Math.exp(-4.0 * dt));
+      this.isoMistCurrentCenter.lerp(new THREE.Vector3(a.x, a.y, a.z), 1 - Math.exp(-4.5 * dt));
+    } else {
+      if (this.planarReflector) this.planarReflector.visible = false;
+      const targetR = 16.2;
+      this.isoMistCurrentRadius += (targetR - this.isoMistCurrentRadius) * (1 - Math.exp(-4.0 * dt));
+      this.isoMistCurrentCenter.lerp(new THREE.Vector3(x, y, z), 1 - Math.exp(-6.0 * dt));
+    }
+
+    if (this.isoMistDome) {
+      this.isoMistDome.visible = this.atmoUniforms.uIsolateEnabled.value > 0.01;
+      this.isoMistDome.position.copy(this.isoMistCurrentCenter);
+      this.isoMistDome.scale.setScalar(this.isoMistCurrentRadius);
+    }
+    if (this.sunShafts) {
+      this.sunShafts.visible = this.atmoUniforms.uIsolateEnabled.value < 0.85;
     }
   }
 
-  // Join curb/rail corners using precision miter-matched cylindrical stone posts
-  // sized STRICTLY to the meeting bars' real cross-section width & height (no oversized boxy protrusions!).
+  // Apply unified isolation fog + Fresnel rim light + SSS to dynamic actors, gates, chests & seal walls
+  applyAtmosphereToObject(root, { rimStrength = 0.32, sssStrength = 0.08 } = {}) {
+    if (!root) return;
+    root.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        // Keep translucent energy seal curtains intact (managed per-platform visibility in main.js)
+        // so they never render jagged cut-out edges against the isolation mist dome.
+        if (m.transparent && m.depthWrite === false) return;
+        if (m.isMeshStandardMaterial || m.isMeshBasicMaterial) {
+          applyZonedAtmosphereFog(m, this.atmoUniforms, {
+            useNormals: !m.isMeshBasicMaterial,
+            fogScale: 0.9,
+            sssStrength,
+            rimStrength,
+          });
+        }
+      });
+    });
+  }
+
+  // Join ALL curb/rail corner gaps AND collinear/angled missing spans (0.01m .. 1.95m)
+  // using flush equal-width equal-height stone bridge beams + chamfered octagon corner posts.
   _stitchTrimCorners(trimMesh, stairTrimMesh = null) {
     const extractComponents = (mesh) => {
       const geo = mesh?.geometry;
@@ -418,10 +501,9 @@ export class WorldScene {
           if (pts[i][1] > maxY) maxY = pts[i][1];
         }
         const h = maxY - minY;
-        // Deduplicate top-surface vertices to extract exact OBB centerline endpoints & bar thickness
         const uniq = new Map();
         for (const p of pts) {
-          if (Math.abs(p[1] - maxY) > 0.14) continue;
+          if (Math.abs(p[1] - maxY) > 0.20) continue;
           const uk = `${Math.round(p[0] * 100)},${Math.round(p[2] * 100)}`;
           if (!uniq.has(uk)) uniq.set(uk, [p[0], p[2]]);
         }
@@ -468,7 +550,7 @@ export class WorldScene {
                 maxY,
                 h,
                 len: halfLen * 2,
-                width: Math.min(0.46, Math.max(0.2, width)),
+                width: Math.min(0.46, Math.max(0.22, width)),
                 p1: [cx - ax * halfLen, maxY, cz - az * halfLen],
                 p2: [cx + ax * halfLen, maxY, cz + az * halfLen],
               };
@@ -480,103 +562,99 @@ export class WorldScene {
       return segs;
     };
 
-    const trimSegs = extractComponents(trimMesh);
-    const flatCurbs = trimSegs.filter((s) => s.h > 0.06 && s.h <= 0.25 && s.len > 0.25);
-    const tallRails = [
-      ...trimSegs.filter((s) => s.h > 0.25 && s.h < 6.0),
+    const allSegs = [
+      ...extractComponents(trimMesh),
       ...(stairTrimMesh ? extractComponents(stairTrimMesh) : []),
-    ];
+    ].filter((s) => s.h > 0.06 && s.h < 6.0 && s.len > 0.2);
 
-    const jointSpecs = [];
+    const postSpecs = [];
+    const beamSpecs = [];
     const seen = new Set();
 
-    const addCornerPost = (pa, pb, minY, maxY, radius) => {
-      const mx = (pa[0] + pb[0]) * 0.5;
-      const mz = (pa[2] + pb[2]) * 0.5;
-      const my = (minY + maxY) * 0.5;
-      const k = `${Math.round(mx * 5)},${Math.round(my * 5)},${Math.round(mz * 5)}`;
-      if (seen.has(k)) return;
-      seen.add(k);
-      jointSpecs.push({
-        x: mx,
-        y: my,
-        z: mz,
-        r: radius,
-        h: Math.max(0.08, maxY - minY),
-      });
-    };
-
-    // 1. Flat curb-to-curb corners: clean chamfered octagon post flush with curb height & width
-    for (let i = 0; i < flatCurbs.length; i++) {
-      const a = flatCurbs[i];
-      for (let j = i + 1; j < flatCurbs.length; j++) {
-        const b = flatCurbs[j];
-        if (Math.abs(a.minY - b.minY) > 0.22) continue;
+    // Scan EVERY pair of curb/rail endpoints on the same tier up to 1.95m (seals the 0.62–1.76m gaps!)
+    for (let i = 0; i < allSegs.length; i++) {
+      const a = allSegs[i];
+      for (let j = i + 1; j < allSegs.length; j++) {
+        const b = allSegs[j];
+        if (Math.abs(a.minY - b.minY) > 0.65 && Math.abs(a.maxY - b.maxY) > 0.65) continue;
+        // Pick closest endpoint pair between segment a and b
+        let bestD = Infinity;
+        let bestPa = null;
+        let bestPb = null;
         for (const pa of [a.p1, a.p2]) {
           for (const pb of [b.p1, b.p2]) {
             const d = Math.hypot(pa[0] - pb[0], pa[2] - pb[2]);
-            if (d > 0.01 && d <= 0.58) {
-              const r = Math.max(Math.min(a.width, b.width) * 0.52, d * 0.48);
-              addCornerPost(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), Math.min(r, 0.26));
-            }
+            if (d < bestD) { bestD = d; bestPa = pa; bestPb = pb; }
           }
+        }
+        if (bestD < 0.015 || bestD > 2.05) continue;
+
+        const mx = (bestPa[0] + bestPb[0]) * 0.5;
+        const mz = (bestPa[2] + bestPb[2]) * 0.5;
+        const lowMinY = Math.min(a.minY, b.minY);
+        const targetMaxY = Math.min(a.maxY, b.maxY); // stay strictly flush with the lower bar!
+        const my = (lowMinY + targetMaxY) * 0.5;
+        const k = `${i}-${j}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+
+        const matchW = Math.min(a.width, b.width);
+        const matchH = Math.max(0.09, targetMaxY - lowMinY);
+
+        if (bestD <= 0.45) {
+          postSpecs.push({ x: mx, y: my, z: mz, r: matchW * 0.51, h: matchH });
+        } else {
+          // Real open gap (0.45m .. 2.05m): flush equal-width equal-height connecting stone rail beam!
+          const dx = bestPb[0] - bestPa[0];
+          const dz = bestPb[2] - bestPa[2];
+          beamSpecs.push({
+            x: mx,
+            y: my,
+            z: mz,
+            len: bestD + matchW * 0.44,
+            h: matchH,
+            w: matchW * 0.98,
+            yaw: -Math.atan2(dz, dx),
+          });
+          postSpecs.push({ x: bestPa[0], y: my, z: bestPa[2], r: matchW * 0.49, h: matchH });
+          postSpecs.push({ x: bestPb[0], y: my, z: bestPb[2], r: matchW * 0.49, h: matchH });
         }
       }
     }
 
-    // 2. Curb-to-tall-rail transitions: strictly flush with the LOWER curb height (no boxy protrusion!)
-    for (const rail of tallRails) {
-      for (const pr of [rail.p1, rail.p2]) {
-        for (const curb of flatCurbs) {
-          if (Math.abs(curb.minY - rail.minY) > 0.65) continue;
-          for (const pc of [curb.p1, curb.p2]) {
-            const d = Math.hypot(pc[0] - pr[0], pc[2] - pr[2]);
-            if (d > 0.01 && d <= 0.58) {
-              const r = Math.min(curb.width, rail.width) * 0.52;
-              addCornerPost(pc, pr, Math.min(curb.minY, rail.minY), curb.maxY, Math.min(r, 0.22));
-            }
-          }
-        }
-      }
-    }
-
-    // 3. Tall-rail-to-tall-rail corners: sleek vertical corner post matching rail width
-    for (let i = 0; i < tallRails.length; i++) {
-      const a = tallRails[i];
-      for (let j = i + 1; j < tallRails.length; j++) {
-        const b = tallRails[j];
-        if (Math.abs(a.maxY - b.maxY) > 0.45) continue;
-        for (const pa of [a.p1, a.p2]) {
-          for (const pb of [b.p1, b.p2]) {
-            const d = Math.hypot(pa[0] - pb[0], pa[2] - pb[2]);
-            if (d > 0.01 && d <= 0.55) {
-              const r = Math.min(a.width, b.width) * 0.52;
-              addCornerPost(pa, pb, Math.min(a.minY, b.minY), Math.max(a.maxY, b.maxY), Math.min(r, 0.22));
-            }
-          }
-        }
-      }
-    }
-
-    if (jointSpecs.length === 0) return;
     const mat = Array.isArray(trimMesh.material) ? trimMesh.material[0] : trimMesh.material;
-    const postGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
-    const inst = new THREE.InstancedMesh(postGeo, mat, jointSpecs.length);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < jointSpecs.length; i++) {
-      const sp = jointSpecs[i];
-      dummy.position.set(sp.x, sp.y, sp.z);
-      dummy.rotation.set(0, Math.PI / 8, 0);
-      dummy.scale.set(sp.r, sp.h, sp.r);
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
+    if (beamSpecs.length > 0) {
+      const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, beamSpecs.length);
+      beamSpecs.forEach((sp, i) => {
+        dummy.position.set(sp.x, sp.y, sp.z);
+        dummy.rotation.set(0, sp.yaw, 0);
+        dummy.scale.set(sp.len, sp.h, sp.w);
+        dummy.updateMatrix();
+        bInst.setMatrixAt(i, dummy.matrix);
+      });
+      bInst.instanceMatrix.needsUpdate = true;
+      bInst.castShadow = true;
+      bInst.receiveShadow = true;
+      bInst.name = 'Trim_Gap_Bridges';
+      this.worldModelGroup.add(bInst);
     }
-    inst.instanceMatrix.needsUpdate = true;
-    inst.castShadow = true;
-    inst.receiveShadow = true;
-    inst.name = 'Trim_Corner_Stitch';
-    this.worldModelGroup.add(inst);
-    this.trimStitchCount = jointSpecs.length;
+    if (postSpecs.length > 0) {
+      const pInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), mat, postSpecs.length);
+      postSpecs.forEach((sp, i) => {
+        dummy.position.set(sp.x, sp.y, sp.z);
+        dummy.rotation.set(0, Math.PI / 8, 0);
+        dummy.scale.set(sp.r, sp.h, sp.r);
+        dummy.updateMatrix();
+        pInst.setMatrixAt(i, dummy.matrix);
+      });
+      pInst.instanceMatrix.needsUpdate = true;
+      pInst.castShadow = true;
+      pInst.receiveShadow = true;
+      pInst.name = 'Trim_Corner_Stitch';
+      this.worldModelGroup.add(pInst);
+    }
+    this.trimStitchCount = beamSpecs.length + postSpecs.length;
   }
 
   buildWhiteboxGeometry(blocks, barrierDefs) {
