@@ -6,7 +6,7 @@ export const UI_STRINGS = {
   en: {
     gameTitle: 'BOND QUEST V2',
     gameSubtitle: '3D Chemistry Action Adventure',
-    versionBadge: 'v2.9.0 · 3D MAP',
+    versionBadge: 'v2.10.0 · 3D MAP',
     startTutorial: 'Start Game',
     openSandbox: 'Open-World Sandbox',
     controlsTitle: 'Controls',
@@ -52,6 +52,7 @@ export const UI_STRINGS = {
     lockedPortalEnemies: 'Defeat this stage enemies first, then answer the gold gate!',
     promptGoldGate: 'Gold Gate · Answer to pass',
     bannerPortalOpen: 'GOLD GATE UNLOCKED',
+    bannerOutpostClear: 'OUTPOST CLEARED · EXIT OPEN',
     clickToLock: 'Click 3D view to lock mouse · Esc to unlock',
     keybar: 'WASD Move · Space Jump · Shift Dash · LMB/J Attack · Q Skill · F Ultimate · E Interact · R Restart · M Mute',
     skillNormalName: 'NORMAL',
@@ -108,7 +109,7 @@ export const UI_STRINGS = {
   zh: {
     gameTitle: '鍵界 BOND QUEST V2',
     gameSubtitle: '3D 化學鍵動作冒險遊戲',
-    versionBadge: 'v2.9.0 · 3D 立體地圖',
+    versionBadge: 'v2.10.0 · 3D 立體地圖',
     startTutorial: '開始遊戲',
     openSandbox: '直接進入大世界沙盒',
     controlsTitle: '操作',
@@ -154,6 +155,7 @@ export const UI_STRINGS = {
     lockedPortalEnemies: '請先擊敗本關敵人，才能開啟金色門答題！',
     promptGoldGate: '金色捷徑門 · 答題通行',
     bannerPortalOpen: '金色門已解鎖',
+    bannerOutpostClear: '前哨守衛已清除 · 出口解封',
     clickToLock: '點擊 3D 畫面鎖定滑鼠視角 · 按 Esc 解鎖',
     keybar: 'WASD 移動 · Space 跳躍 · Shift 衝刺 · 左鍵/J 普攻 · Q 技能 · F 大招 · E 互動 · R 重開 · M 靜音',
     skillNormalName: '普攻',

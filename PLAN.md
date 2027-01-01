@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.9.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.10.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -56,6 +56,10 @@
   - 於 `EnvironmentArt.js` 新增純 GLSL Perlin/Gradient fBm + Voronoi Cellular Noise + 即時有限差分法線凹凸擾動 + Cook-Torrance GGX 微表面高光反射 BRDF（含動態 `roughness` 與掠射角天空反光），直接驅動石頭地板與巨石表面隨鏡頭角度展現真實反光。
   - 新增 `sculptIrregularRockGeometry()` 與 `hidePlayableObstaclesInPillarMesh()`：在不改動 `COL_*` 碰撞與 12 根橋墩的前提下，將 14 個低矮障礙方塊與 4 根高柱替換為 3D Noise 位移雕鑿的不規則風化巨石與削角神殿石柱。
   - 新增 `uArenaClearProgress`（`3.0s` `easeOutCubic` 緩動）：踏入新平台時由 `6.8–14.5m` 柔霧圈平滑展開至整座平台清澈無霧。
+- **Phase 2A.10（`v2.10.0`）— 柔和羽化門幕視覺分離與補齊 `CP3` 第 3 關前哨封印牆**
+  - `AssetManager.createSealWallVisual()` 移除巨型玻璃板、硬線框與垂直條紋，改採無邊框羽化流動 GLSL 能量光幕 Shader ＋地面發光門檻線；物理碰撞仍維持寬厚防繞過與掃掠防穿牆（側翼設為 `hideVisual: true`）。
+  - 6 座琥珀金捷徑門視覺尺寸精準貼合 `world.glb` 門框真實內洞（`3.49–4.09m × 4.0m`）。
+  - 新增 `CP3` 第 3 關前哨主路出口 `seal-s3-outpost`（共 5 道主路封印牆），並以獨立 `enemyGroup: 'outpost'` 綁定 `s3-e1~s3-e4` 與 `gold-s3-skyline`，不影響既有 1–3 關主線通關條件。
 
 ---
 

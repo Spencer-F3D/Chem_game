@@ -262,7 +262,8 @@ test('world map asset: world.glb (glTF header), manifest.json, and CollisionGrid
   // World map layout sanity
   assert.ok(WORLD_MAP_LAYOUT.checkpoints.length >= 4);
   assert.equal(WORLD_MAP_LAYOUT.enemies.length, 21);
-  assert.equal(WORLD_MAP_LAYOUT.stageSealWalls.length, 4);
+  assert.equal(WORLD_MAP_LAYOUT.stageSealWalls.length, 5);
+  assert.ok(WORLD_MAP_LAYOUT.stageSealWalls.some((sw) => sw.id === 'seal-s3-outpost'), 'CP3 outpost exit seal missing');
   for (const sw of WORLD_MAP_LAYOUT.stageSealWalls) {
     assert.ok(sw.width >= 13.0, `${sw.id} width ${sw.width} too narrow to seal corridor`);
     assert.ok(sw.height >= 9.0, `${sw.id} height ${sw.height} too low`);

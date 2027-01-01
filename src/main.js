@@ -423,6 +423,7 @@ class BondQuestApp {
         this.world.dynamicGroup.add(vis.root);
         const enemy = new Enemy(ed, vis);
         enemy.stageIndex = ed.stageIndex;
+        enemy.enemyGroup = ed.enemyGroup || null;
         this.enemies.push(enemy);
       });
 
@@ -438,14 +439,18 @@ class BondQuestApp {
         });
       });
 
-      // Stage main-path exit seal walls + L/R side wing walls (locked until enemies defeated + quiz/chest cleared)
+      // Stage main-path exit seal walls + invisible L/R wing colliders
+      // (soft feathered GLSL veils fit doorway openings cleanly; zero bulky outer panels!)
       (WORLD_MAP_LAYOUT.stageSealWalls || []).forEach((sw) => {
         const active = !this.state.isSandbox;
         const vis = this.assets.createSealWallVisual({
           width: sw.width,
           height: sw.height,
+          visualWidth: sw.visualWidth,
+          visualHeight: sw.visualHeight,
+          yOffset: sw.visualYOffset ?? 0,
           color: sw.color ?? 0xf43f5e,
-          opacity: 0.34,
+          opacity: 0.42,
         });
         vis.root.position.set(sw.x, sw.y, sw.z);
         vis.root.rotation.y = Math.atan2(sw.nx, sw.nz);
@@ -453,7 +458,7 @@ class BondQuestApp {
         this.world.dynamicGroup.add(vis.root);
         this.sealWalls.push({ ...sw, kind: 'stage_seal', active, visual: vis });
 
-        // Add perpendicular side wing walls hugging both edges of the exit corridor
+        // Keep perpendicular side wing colliders 100% solid in physics, invisible in visuals
         if (sw.wings && sw.wings > 0) {
           const tx = -sw.nz;
           const tz = sw.nx;
@@ -465,16 +470,16 @@ class BondQuestApp {
             const wVis = this.assets.createSealWallVisual({
               width: wingW,
               height: sw.height,
-              color: sw.color ?? 0xf43f5e,
-              opacity: 0.24,
+              hideVisual: true,
             });
             wVis.root.position.set(wx, sw.y, wz);
             wVis.root.rotation.y = Math.atan2(tx * side, tz * side);
-            wVis.root.visible = active;
+            wVis.root.visible = false;
             this.world.dynamicGroup.add(wVis.root);
             this.sealWalls.push({
               id: `${sw.id}-wing-${side < 0 ? 'l' : 'r'}`,
               stageIndex: sw.stageIndex,
+              enemyGroup: sw.enemyGroup || null,
               x: wx,
               y: sw.y,
               z: wz,
@@ -491,13 +496,16 @@ class BondQuestApp {
         }
       });
 
-      // All 6 amber-gold shortcut portals (require answering a pure-English classification question)
+      // All 6 amber-gold shortcut portals (soft shimmering veil fitted snugly inside each stone arch!)
       (WORLD_MAP_LAYOUT.goldPortalGates || []).forEach((gp) => {
         const vis = this.assets.createSealWallVisual({
           width: gp.width,
           height: gp.height,
+          visualWidth: gp.visualWidth,
+          visualHeight: gp.visualHeight,
+          yOffset: gp.visualYOffset ?? 0,
           color: 0xf59e0b,
-          opacity: 0.32,
+          opacity: 0.44,
         });
         vis.root.position.set(gp.x, gp.y, gp.z);
         vis.root.rotation.y = Math.atan2(gp.nx, gp.nz);
@@ -649,8 +657,13 @@ class BondQuestApp {
     return this.enemies.filter((e) => e.alive && e.stageIndex === stageIdx).length;
   }
 
+  _groupEnemiesAlive(groupName) {
+    return this.enemies.filter((e) => e.alive && e.enemyGroup === groupName).length;
+  }
+
   _isInteractableUnlocked(item) {
     if (this.state.isSandbox) return true;
+    if (item.enemyGroup && this._groupEnemiesAlive(item.enemyGroup) > 0) return false;
     if (item.stageIndex === -1) return true;
     return this._stageEnemiesAlive(item.stageIndex) === 0;
   }
@@ -660,7 +673,7 @@ class BondQuestApp {
     const ownArena = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx] : null;
     for (const sw of this.sealWalls) {
       if (!sw.visual) continue;
-      if (!sw.active) {
+      if (!sw.active || sw.id.includes('-wing-')) {
         sw.visual.root.visible = false;
         continue;
       }
@@ -870,6 +883,12 @@ class BondQuestApp {
     }
 
     this.world.updateFX(rawDt);
+    // Drive smooth drifting GLSL shimmer on all active seal & gold-portal energy veils
+    for (const sw of this.sealWalls) {
+      if (sw.visual?.timeUniform) {
+        sw.visual.timeUniform.value = this.world.envTime;
+      }
+    }
     this.world.render();
     this.input.endFrame();
     requestAnimationFrame((n) => this._loop(n));
@@ -889,6 +908,23 @@ class BondQuestApp {
       this.audio.enemyDown();
       this.state.addScore(e.isBoss ? SCORING.bossKill : SCORING.kill);
       this.world.spawnBurst(e.x, e.y + 1.0, e.z, 0xef4444, 16);
+      if (e.enemyGroup && this._groupEnemiesAlive(e.enemyGroup) === 0) {
+        let unlockedAny = false;
+        this.sealWalls
+          .filter((s) => s.kind === 'stage_seal' && s.enemyGroup === e.enemyGroup && s.active)
+          .forEach((s) => {
+            s.active = false;
+            if (s.visual) s.visual.root.visible = false;
+            if (!s.id.includes('-wing-')) {
+              this.world.spawnBurst(s.x, s.y + 2.0, s.z, 0x38bdf8, 22);
+              unlockedAny = true;
+            }
+          });
+        if (unlockedAny) {
+          this.audio.stageClear();
+          this.hud.showBanner(t(this.state.lang, 'bannerOutpostClear'), 2.4);
+        }
+      }
       this._updateInteractableVisuals();
     }
   }

@@ -265,56 +265,94 @@ export class AssetManager {
     return { root, coreMat, ringMat };
   }
 
-  // Oriented energy seal wall for stage exits & gold shortcut portals (high contrast in sunlit sky)
-  createSealWallVisual({ width = 5.0, height = 4.0, color = 0xe11d48, opacity = 0.42 } = {}) {
+  // Oriented energy seal wall for stage exits & gold shortcut portals.
+  // Renders a soft, borderless feathered GLSL energy veil strictly fitted inside the doorway
+  // (no harsh oversized glass slabs, wireframe boxes or vertical stripes!), while physics stays wide/tall.
+  createSealWallVisual({
+    width = 5.0,
+    height = 4.0,
+    visualWidth = null,
+    visualHeight = null,
+    hideVisual = false,
+    color = 0xe11d48,
+    opacity = 0.42,
+    yOffset = 0,
+  } = {}) {
     const root = new THREE.Group();
+    if (hideVisual) {
+      return { root, planeMat: null, timeUniform: null };
+    }
+
     const isGold = color === 0xf59e0b;
-    const tunedColor = isGold ? 0xd97706 : 0xe11d48;
-    const tunedOpacity = Math.min(0.58, opacity + 0.1);
-    const planeMat = new THREE.MeshBasicMaterial({
-      color: tunedColor,
+    const vw = visualWidth ?? width;
+    const vh = visualHeight ?? height;
+    const timeUniform = { value: 0 };
+
+    const veilMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: tunedOpacity,
-      side: THREE.DoubleSide,
       depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: timeUniform,
+        uColor: { value: new THREE.Color(isGold ? 0xf59e0b : 0xf43f5e) },
+        uHighlight: { value: new THREE.Color(isGold ? 0xffe8a3 : 0xfecdd3) },
+        uIsGold: { value: isGold ? 1.0 : 0.0 },
+        uOpacity: { value: Math.min(0.62, opacity + (isGold ? 0.14 : 0.08)) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform vec3 uHighlight;
+        uniform float uIsGold;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          // Soft horizontal & vertical edge feathering so the veil dissolves cleanly into mist & stone
+          float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+          float edgeTop = uIsGold > 0.5 ? smoothstep(1.0, 0.88, vUv.y) : smoothstep(1.0, 0.35, vUv.y);
+          float baseGlow = smoothstep(0.28, 0.0, vUv.y);
+
+          // Gentle drifting energy shimmer & diagonal wave
+          float wave1 = sin(vUv.y * 14.0 - uTime * 2.1 + sin(vUv.x * 6.0) * 0.8) * 0.5 + 0.5;
+          float wave2 = sin(vUv.x * 10.0 + vUv.y * 5.0 + uTime * 1.15) * 0.5 + 0.5;
+          float shimmer = wave1 * 0.55 + wave2 * 0.45;
+
+          vec3 col = mix(uColor, uHighlight, shimmer * 0.45 + baseGlow * 0.42);
+          float veil = (0.38 + shimmer * 0.24 + baseGlow * 0.65) * edgeX * edgeTop;
+          // Crisp luminous ground threshold line so locked boundaries stay unmistakably readable
+          float floorLine = smoothstep(0.045, 0.0, vUv.y) * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+          float alpha = clamp((veil + floorLine * 0.85) * uOpacity, 0.0, 0.86);
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), planeMat);
-    plane.position.y = height * 0.5;
+
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(vw, vh), veilMat);
+    plane.position.y = yOffset + vh * 0.5;
     plane.renderOrder = 8;
     root.add(plane);
 
-    // Subtle crisp vertical rune bars so seals pop cleanly against bright cyan-gold cloudscape
-    const barMat = new THREE.MeshBasicMaterial({
-      color: isGold ? 0xfef08a : 0xfda4af,
+    // Subtle slim ground threshold rune bar (flush with floor, never bulky)
+    const threshMat = new THREE.MeshBasicMaterial({
+      color: isGold ? 0xfcd34d : 0xfb7185,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.78,
       depthWrite: false,
     });
-    const stride = isGold ? 1.55 : 2.1;
-    const count = Math.max(2, Math.floor(width / stride));
-    for (let i = 0; i < count; i++) {
-      const rx = -width * 0.5 + ((i + 0.5) / count) * width;
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, height, 0.09), barMat);
-      rib.position.set(rx, height * 0.5, 0);
-      rib.renderOrder = 9;
-      root.add(rib);
-    }
+    const thresh = new THREE.Mesh(new THREE.BoxGeometry(vw * 0.94, 0.07, 0.14), threshMat);
+    thresh.position.y = yOffset + 0.035;
+    thresh.renderOrder = 9;
+    root.add(thresh);
 
-    const frameMat = new THREE.LineBasicMaterial({ color: isGold ? 0xb45309 : 0x9f1239, transparent: true, opacity: 0.95 });
-    const frame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, 0.1)),
-      frameMat,
-    );
-    frame.position.y = height * 0.5;
-    frame.renderOrder = 10;
-    root.add(frame);
-
-    const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, 0.24), barMat);
-    bottomBar.position.y = 0.09;
-    bottomBar.renderOrder = 9;
-    root.add(bottomBar);
-
-    return { root, planeMat, frameMat, barMat };
+    return { root, planeMat: veilMat, timeUniform };
   }
 
   // Extract COL_* meshes as a spatial-grid triangle mesh collider (supports slopes & polygons)
