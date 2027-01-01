@@ -74,8 +74,11 @@ export class WorldScene {
 
     this.isoMistDome = createIsolationMistDome(this.atmoUniforms);
     this.isoMistDome.visible = false;
-    this.isoMistCurrentRadius = 26;
+    this.isoMistCurrentRadius = 16.5;
     this.isoMistCurrentCenter = new THREE.Vector3(-66, 2, 10);
+    this.arenaClearElapsed = 3.0;
+    this.arenaClearDuration = 3.0;
+    this.lastArenaIdx = -1;
     this.scene.add(this.isoMistDome);
 
     this.planarReflector = createPlanarReflectionDisc({ isMobilePerf: this.isMobilePerf });
@@ -189,20 +192,16 @@ export class WorldScene {
 
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: stoneTex.floor.map,
-      normalMap: stoneTex.floor.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: stoneTex.floor.roughnessMap,
-      roughness: 0.88,
-      metalness: 0.03,
+      roughness: 0.56,
+      metalness: 0.06,
     });
     applyZonedAtmosphereFog(floorMat, this.atmoUniforms, {
       isFloor: true,
-      worldPlanarStone: true,
-      stoneRepeat: 0.28,
+      proceduralStonePBR: true,
+      stoneRepeat: 0.42,
       fogScale: 0.88,
       sssStrength: 0.04,
-      rimStrength: 0.14,
+      rimStrength: 0.16,
     });
 
     const sideMat = new THREE.MeshStandardMaterial({
@@ -382,7 +381,7 @@ export class WorldScene {
     this.envPropsGroup.add(strips);
   }
 
-  // Smoothly update player position, active platform isolation shroud & planar dew mirror
+  // Smoothly update player position, 3-second platform fog clearing & planar dew mirror
   setPlayerAtmosphere(x, y, z, activeArenaIdx, isolateEnabled, dt = 0.016) {
     this.atmoUniforms.uPlayerPos.value.set(x, y, z);
     const isoTarget = isolateEnabled ? 1.0 : 0.0;
@@ -392,21 +391,35 @@ export class WorldScene {
     this.atmoUniforms.uActiveArenaIdx.value = activeArenaIdx;
 
     if (activeArenaIdx >= 0 && ARENA_ZONES[activeArenaIdx]) {
+      // Trigger a dramatic 3.0-second fog-clearing wave when stepping onto a new platform
+      if (activeArenaIdx !== this.lastArenaIdx) {
+        this.arenaClearElapsed = 0.0;
+        this.lastArenaIdx = activeArenaIdx;
+      } else {
+        this.arenaClearElapsed = Math.min(this.arenaClearDuration, this.arenaClearElapsed + Math.max(0, dt));
+      }
+      const lin = Math.max(0, Math.min(1, this.arenaClearElapsed / this.arenaClearDuration));
+      const eased = 1 - Math.pow(1 - lin, 3); // easeOutCubic
+      this.atmoUniforms.uArenaClearProgress.value = eased;
+
       const a = ARENA_ZONES[activeArenaIdx];
       this.atmoUniforms.uActiveArenaCenter.value.set(a.x, a.y, a.z, a.r);
-      // Park real Planar Reflection dew mirror on the active arena plaza center
       if (this.planarReflector) {
         this.planarReflector.visible = true;
         this.planarReflector.position.set(a.x, a.y + 0.05, a.z);
       }
-      // Volumetric mist dome encircles player's OWN platform + 14.5m next exit route
-      const targetR = a.r + 14.5;
-      this.isoMistCurrentRadius += (targetR - this.isoMistCurrentRadius) * (1 - Math.exp(-4.0 * dt));
-      this.isoMistCurrentCenter.lerp(new THREE.Vector3(a.x, a.y, a.z), 1 - Math.exp(-4.5 * dt));
+      // Mist dome gracefully expands from 16.2m -> arena.r + 14.5m over the 3-second clearing window
+      const targetR = 16.2 + (a.r + 14.5 - 16.2) * eased;
+      this.isoMistCurrentRadius += (targetR - this.isoMistCurrentRadius) * (1 - Math.exp(-5.5 * dt));
+      const targetCenter = new THREE.Vector3(x, y, z).lerp(new THREE.Vector3(a.x, a.y, a.z), eased);
+      this.isoMistCurrentCenter.lerp(targetCenter, 1 - Math.exp(-5.5 * dt));
     } else {
+      this.lastArenaIdx = -1;
+      this.arenaClearElapsed = 0.0;
+      this.atmoUniforms.uArenaClearProgress.value = 0.0;
       if (this.planarReflector) this.planarReflector.visible = false;
       const targetR = 16.2;
-      this.isoMistCurrentRadius += (targetR - this.isoMistCurrentRadius) * (1 - Math.exp(-4.0 * dt));
+      this.isoMistCurrentRadius += (targetR - this.isoMistCurrentRadius) * (1 - Math.exp(-4.5 * dt));
       this.isoMistCurrentCenter.lerp(new THREE.Vector3(x, y, z), 1 - Math.exp(-6.0 * dt));
     }
 

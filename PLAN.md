@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.8.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.9.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -52,6 +52,10 @@
   - 重構隔離霧氣（`uIsolateEnabled`、`uActiveArenaIdx`、`uActiveArenaCenter`、`Isolation_Volumetric_Mist`）並同步套用至 `dynamicGroup` 敵人／門框／寶箱／封印牆：遊玩中從**任何平台皆看不到其他平台**，僅能看到當前平台與下一個可行路線的 `6.8–14.5m`。
 - **Phase 2A.8（`v2.8.1`）— 平滑 `6.8–14.5m` 角色可視範圍（移除未踏上平台之硬阻斷）**
   - 移除 `fog_fragment` 中強制將「未抵達平台」壓成 `isoFog = 1.0` 的硬阻斷迴圈，改為純平滑 `6.8–14.5m` 距離與柔和高度漸層（`+3.2~+6.2m`／`-2.4~-5.2m`）；接近下一座平台或封印牆（`<= 16.5m`）時會自然破霧浮現，避免突兀閃現。
+- **Phase 2A.9（`v2.9.0`）— 純 GLSL Perlin+Voronoi 即時 PBR 石板、不規則雕鑿巨石障礙物與 3 秒進平台散霧**
+  - 於 `EnvironmentArt.js` 新增純 GLSL Perlin/Gradient fBm + Voronoi Cellular Noise + 即時有限差分法線凹凸擾動 + Cook-Torrance GGX 微表面高光反射 BRDF（含動態 `roughness` 與掠射角天空反光），直接驅動石頭地板與巨石表面隨鏡頭角度展現真實反光。
+  - 新增 `sculptIrregularRockGeometry()` 與 `hidePlayableObstaclesInPillarMesh()`：在不改動 `COL_*` 碰撞與 12 根橋墩的前提下，將 14 個低矮障礙方塊與 4 根高柱替換為 3D Noise 位移雕鑿的不規則風化巨石與削角神殿石柱。
+  - 新增 `uArenaClearProgress`（`3.0s` `easeOutCubic` 緩動）：踏入新平台時由 `6.8–14.5m` 柔霧圈平滑展開至整座平台清澈無霧。
 
 ---
 

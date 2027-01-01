@@ -366,9 +366,10 @@ export function createAtmosphereUniforms() {
     uFogFar: { value: 105.0 },
     uFogDensity: { value: 0.78 },
     uPlayerPos: { value: new THREE.Vector3(-66, 2, 10) },
-    uIsolateEnabled: { value: 0.0 }, // 0 = Title panorama, 1 = Strict per-platform isolation + 6.8-14.5m route
+    uIsolateEnabled: { value: 0.0 }, // 0 = Title panorama, 1 = Smooth 6.8–14.5m visibility + 3s arena clearing
     uActiveArenaIdx: { value: -1 },
     uActiveArenaCenter: { value: new THREE.Vector4(-66, 2, 10, 12.2) },
+    uArenaClearProgress: { value: 1.0 }, // 0 -> 1 over 3.0s after stepping onto a platform
     uArenas: { value: ARENA_ZONES.map((a) => new THREE.Vector4(a.x, a.y, a.z, a.r)) },
     uPlazaRings: { value: PLAZA_RING_ZONES.map((p) => new THREE.Vector4(p.x, p.y, p.z, p.r)) },
   };
@@ -790,6 +791,7 @@ function makeGlowSpriteTexture(innerColor = 'rgba(255,244,210,1)', outerColor = 
 export function applyZonedAtmosphereFog(material, uniforms, {
   isFloor = false,
   worldPlanarStone = false,
+  proceduralStonePBR = false,
   stoneRepeat = 0.22,
   fogScale = 1.0,
   sssStrength = 0.08,
@@ -800,6 +802,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
   material.userData = { ...(material.userData || {}), bqEnvApplied: true };
   material.fog = false;
   const needNormals = Boolean(useNormals);
+  const useProcStone = Boolean(proceduralStonePBR && needNormals);
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
@@ -814,6 +817,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
     shader.uniforms.uIsolateEnabled = uniforms.uIsolateEnabled;
     shader.uniforms.uActiveArenaIdx = uniforms.uActiveArenaIdx;
     shader.uniforms.uActiveArenaCenter = uniforms.uActiveArenaCenter;
+    shader.uniforms.uArenaClearProgress = uniforms.uArenaClearProgress;
     shader.uniforms.uFogScale = { value: fogScale };
     shader.uniforms.uStoneRepeat = { value: stoneRepeat };
     shader.uniforms.uSssStrength = { value: sssStrength };
@@ -850,54 +854,207 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         `,
       );
 
-    const mapBlock = worldPlanarStone && needNormals
+    // Pure GLSL Perlin/Gradient Noise + Voronoi Cellular Noise helpers for real-time rock shader
+    const glslNoiseLib = useProcStone
+      ? /* glsl */ `
+        vec2 bqHash22(vec2 p) {
+          p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+          return fract(sin(p) * 43758.5453123);
+        }
+        // Perlin-style gradient noise [-1, 1]
+        float bqPerlin(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          float a = dot(-1.0 + 2.0 * bqHash22(i + vec2(0.0, 0.0)), f - vec2(0.0, 0.0));
+          float b = dot(-1.0 + 2.0 * bqHash22(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+          float c = dot(-1.0 + 2.0 * bqHash22(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+          float d = dot(-1.0 + 2.0 * bqHash22(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        float bqFbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += amp * (bqPerlin(p) * 0.5 + 0.5);
+            p = rot * p * 2.06 + vec2(11.3, 7.1);
+            amp *= 0.5;
+          }
+          return v;
+        }
+        // Voronoi cellular noise returning vec2(minDist F1, edgeGap F2 - F1)
+        vec2 bqVoronoi(vec2 p) {
+          vec2 n = floor(p);
+          vec2 f = fract(p);
+          float md1 = 8.0;
+          float md2 = 8.0;
+          for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+              vec2 g = vec2(float(i), float(j));
+              vec2 o = bqHash22(n + g);
+              vec2 r = g + o - f;
+              float d = dot(r, r);
+              if (d < md1) { md2 = md1; md1 = d; }
+              else if (d < md2) { md2 = d; }
+            }
+          }
+          float f1 = sqrt(md1);
+          float f2 = sqrt(md2);
+          return vec2(f1, f2 - f1);
+        }
+        // Combined natural stone height field (slab bevels + Perlin weathering + soft Voronoi veins)
+        float bqStoneHeight(vec2 p, float isFloorSlab) {
+          float macro = bqFbm(p * 0.58);
+          vec2 vor = bqVoronoi(p * 0.92 + macro * 0.48);
+          float crack = (1.0 - smoothstep(0.012, 0.11, vor.y)) * 0.48;
+          float micro = bqFbm(p * 4.2);
+          float h = macro * 0.58 + micro * 0.30 - crack * 0.22 + vor.x * 0.12;
+          if (isFloorSlab > 0.5) {
+            // Subtle staggered limestone masonry seams warped by Perlin noise
+            vec2 sp = p * vec2(0.55, 1.1);
+            float row = floor(sp.y);
+            sp.x += mod(row, 2.0) * 0.5;
+            vec2 fp = fract(sp + (macro - 0.5) * 0.04);
+            float edge = min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y));
+            float joint = 1.0 - smoothstep(0.010, 0.050, edge);
+            h -= joint * 0.40;
+          }
+          return h;
+        }
+        // Cook-Torrance GGX Microfacet PBR Specular BRDF
+        float bqDistGGX(float NdotH, float rough) {
+          float a = rough * rough;
+          float a2 = a * a;
+          float denom = NdotH * NdotH * (a2 - 1.0) + 1.0;
+          return a2 / max(3.14159265 * denom * denom, 0.0005);
+        }
+        float bqGeomSmith(float NdotV, float NdotL, float rough) {
+          float r = rough + 1.0;
+          float k = (r * r) / 8.0;
+          float gv = NdotV / max(NdotV * (1.0 - k) + k, 0.001);
+          float gl = NdotL / max(NdotL * (1.0 - k) + k, 0.001);
+          return gv * gl;
+        }
+      `
+      : '';
+
+    const mapBlock = useProcStone
       ? /* glsl */ `
         vec3 absWn = abs(vEnvWorldNormal);
         vec2 wpUv;
+        float isTopFace = 0.0;
         if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
           wpUv = vEnvWorldPos.xz * uStoneRepeat;
+          isTopFace = ${isFloor ? '1.0' : '0.0'};
         } else if (absWn.x >= absWn.z) {
           wpUv = vEnvWorldPos.zy * uStoneRepeat;
         } else {
           wpUv = vEnvWorldPos.xy * uStoneRepeat;
         }
-        #ifdef USE_MAP
-          vec4 sampledDiffuseColor = texture2D( map, wpUv );
-          diffuseColor *= sampledDiffuseColor;
-        #endif
-        // Subtle macro procedural weathering modulation across huge slabs
-        float macroN = sin(vEnvWorldPos.x * 0.14) * cos(vEnvWorldPos.z * 0.14) * 0.045;
-        diffuseColor.rgb *= (1.0 + macroN);
+        // Real-time GLSL Perlin + Voronoi stone albedo & weathering color variation
+        float pMacro = bqFbm(wpUv * 0.62);
+        float pFine = bqFbm(wpUv * 3.8);
+        vec2 vorC = bqVoronoi(wpUv * 0.92 + pMacro * 0.48);
+        float crackM = (1.0 - smoothstep(0.012, 0.11, vorC.y)) * 0.44;
+        float cellTint = fract(sin(dot(floor(wpUv * vec2(0.55, 1.1)), vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 colCool = ${isFloor ? 'vec3(0.72, 0.77, 0.79)' : 'vec3(0.36, 0.41, 0.45)'};
+        vec3 colWarm = ${isFloor ? 'vec3(0.86, 0.85, 0.80)' : 'vec3(0.52, 0.53, 0.50)'};
+        vec3 stoneBase = mix(colCool, colWarm, clamp(pMacro * 0.82 + cellTint * 0.18 + vorC.x * 0.12, 0.0, 1.0));
+        stoneBase *= (0.88 + 0.22 * pFine);
+        // Subtle crevice AO on Voronoi veins & masonry joints (organic stone, no heavy turtle-shell lines)
+        float jointAo = 1.0 - crackM * 0.26;
+        if (isTopFace > 0.5) {
+          vec2 sp = wpUv * vec2(0.55, 1.1);
+          float row = floor(sp.y);
+          sp.x += mod(row, 2.0) * 0.5;
+          vec2 fp = fract(sp + (pMacro - 0.5) * 0.04);
+          float edge = min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y));
+          float joint = 1.0 - smoothstep(0.010, 0.050, edge);
+          float blockRnd = fract(sin(dot(floor(sp), vec2(41.2, 19.7))) * 43758.5453);
+          stoneBase *= (0.91 + 0.16 * blockRnd);
+          jointAo *= (1.0 - joint * 0.32);
+          stoneBase = mix(stoneBase, vec3(0.50, 0.55, 0.57), joint * 0.58);
+        }
+        diffuseColor.rgb = stoneBase * jointAo;
+        // Real-time procedural height gradient for smooth analytical normal perturbation
+        float bqEps = 0.05;
+        float bqH0 = bqStoneHeight(wpUv, isTopFace);
+        float bqHx = bqStoneHeight(wpUv + vec2(bqEps, 0.0), isTopFace);
+        float bqHy = bqStoneHeight(wpUv + vec2(0.0, bqEps), isTopFace);
+        vec2 bqGrad = vec2(bqHx - bqH0, bqHy - bqH0) / bqEps;
+        // Real-time procedural roughness (smooth damp stone facets ~0.34, gritty seams ~0.92)
+        float bqProcRough = clamp(0.36 + (1.0 - pMacro) * 0.28 + crackM * 0.28 + (1.0 - jointAo) * 0.42, 0.30, 0.96);
       `
-      : `#include <map_fragment>`;
+      : worldPlanarStone && needNormals
+        ? /* glsl */ `
+          vec3 absWn = abs(vEnvWorldNormal);
+          vec2 wpUv;
+          if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
+            wpUv = vEnvWorldPos.xz * uStoneRepeat;
+          } else if (absWn.x >= absWn.z) {
+            wpUv = vEnvWorldPos.zy * uStoneRepeat;
+          } else {
+            wpUv = vEnvWorldPos.xy * uStoneRepeat;
+          }
+          #ifdef USE_MAP
+            vec4 sampledDiffuseColor = texture2D( map, wpUv );
+            diffuseColor *= sampledDiffuseColor;
+          #endif
+          float macroN = sin(vEnvWorldPos.x * 0.14) * cos(vEnvWorldPos.z * 0.14) * 0.045;
+          diffuseColor.rgb *= (1.0 + macroN);
+        `
+        : `#include <map_fragment>`;
 
-    const roughBlock = worldPlanarStone && needNormals
+    const roughBlock = useProcStone
       ? /* glsl */ `
-        float roughnessFactor = roughness;
-        #ifdef USE_ROUGHNESSMAP
-          vec4 texelRoughness = texture2D( roughnessMap, wpUv );
-          roughnessFactor *= texelRoughness.g;
-        #endif
+        float roughnessFactor = bqProcRough;
       `
-      : `#include <roughnessmap_fragment>`;
+      : worldPlanarStone && needNormals
+        ? /* glsl */ `
+          float roughnessFactor = roughness;
+          #ifdef USE_ROUGHNESSMAP
+            vec4 texelRoughness = texture2D( roughnessMap, wpUv );
+            roughnessFactor *= texelRoughness.g;
+          #endif
+        `
+        : `#include <roughnessmap_fragment>`;
 
-    const stoneBumpBlock = worldPlanarStone && needNormals
+    const stoneBumpBlock = useProcStone
       ? /* glsl */ `
         #include <normal_fragment_maps>
         {
-          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 dPosX = dFdx(vViewPosition);
-          vec3 dPosY = dFdy(vViewPosition);
-          float dLumX = dFdx(lum);
-          float dLumY = dFdy(lum);
-          vec3 surfGrad = cross(dPosY, normal) * dLumX + cross(normal, dPosX) * dLumY;
-          float det = dot(dPosX, cross(dPosY, normal));
-          if (abs(det) > 1e-6) {
-            normal = normalize(normal - surfGrad * (0.24 / det));
+          vec3 procWorldN = normalize(vEnvWorldNormal);
+          vec3 tX; vec3 tY;
+          if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
+            tX = vec3(1.0, 0.0, 0.0); tY = vec3(0.0, 0.0, 1.0);
+          } else if (absWn.x >= absWn.z) {
+            tX = vec3(0.0, 0.0, 1.0); tY = vec3(0.0, 1.0, 0.0);
+          } else {
+            tX = vec3(1.0, 0.0, 0.0); tY = vec3(0.0, 1.0, 0.0);
           }
+          float bumpAmp = ${isFloor ? '0.26' : '0.42'};
+          vec3 pertWorldN = normalize(procWorldN - (tX * bqGrad.x + tY * bqGrad.y) * bumpAmp);
+          normal = normalize(mat3(viewMatrix) * pertWorldN);
         }
       `
-      : `#include <normal_fragment_maps>`;
+      : worldPlanarStone && needNormals
+        ? /* glsl */ `
+          #include <normal_fragment_maps>
+          {
+            float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            vec3 dPosX = dFdx(vViewPosition);
+            vec3 dPosY = dFdy(vViewPosition);
+            float dLumX = dFdx(lum);
+            float dLumY = dFdy(lum);
+            vec3 surfGrad = cross(dPosY, normal) * dLumX + cross(normal, dPosX) * dLumY;
+            float det = dot(dPosX, cross(dPosY, normal));
+            if (abs(det) > 1e-6) {
+              normal = normalize(normal - surfGrad * (0.24 / det));
+            }
+          }
+        `
+        : `#include <normal_fragment_maps>`;
 
     const floorExtra = isFloor && needNormals
       ? /* glsl */ `
@@ -940,8 +1097,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
 
     const rimSssBlock = needNormals
       ? /* glsl */ `
-        // 6. SUBSURFACE SCATTERING approximation (view-dependent back-lit translucency)
-        // + 8. FRESNEL RIM LIGHT (warm golden sun edge / cool morning cyan shadow edge)
+        // 6. SUBSURFACE SCATTERING + 8. FRESNEL RIM LIGHT
         vec3 envViewDir = normalize(cameraPosition - vEnvWorldPos);
         vec3 envSun = normalize(uSunDir);
         float ndotv = max(0.0, dot(vEnvWorldNormal, envViewDir));
@@ -950,11 +1106,30 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         vec3 rimColor = mix(vec3(0.56, 0.86, 0.96), vec3(1.0, 0.82, 0.48), sunBias);
         gl_FragColor.rgb += rimColor * fresnel * uRimStrength;
 
+        ${useProcStone ? `
+          // Extra Microfacet Cook-Torrance GGX Specular Glint reacting to camera angle!
+          vec3 bqN = normalize(transpose(mat3(viewMatrix)) * normal);
+          vec3 bqH = normalize(envSun + envViewDir);
+          float bqNdotV = max(dot(bqN, envViewDir), 0.001);
+          float bqNdotL = max(dot(bqN, envSun), 0.0);
+          float bqNdotH = max(dot(bqN, bqH), 0.0);
+          float bqHdotV = max(dot(bqH, envViewDir), 0.0);
+          float bqD = bqDistGGX(bqNdotH, bqProcRough);
+          float bqG = bqGeomSmith(bqNdotV, bqNdotL, bqProcRough);
+          vec3 bqF0 = vec3(0.055);
+          vec3 bqF = bqF0 + (1.0 - bqF0) * pow(1.0 - bqHdotV, 5.0);
+          vec3 bqSpec = (bqD * bqG * bqF) / max(4.0 * bqNdotV * bqNdotL, 0.001);
+          gl_FragColor.rgb += bqSpec * bqNdotL * vec3(1.0, 0.86, 0.62) * ${isFloor ? '1.35' : '0.85'};
+          // Subtle sky reflection sheen along grazing view angles (damp morning stone)
+          vec3 skyReflCol = mix(vec3(0.68, 0.84, 0.92), vec3(0.98, 0.85, 0.62), sunBias * 0.55);
+          gl_FragColor.rgb += skyReflCol * fresnel * (1.0 - bqProcRough) * ${isFloor ? '0.45' : '0.28'};
+        ` : ''}
+
         float backScatter = pow(clamp(dot(envViewDir, -envSun), 0.0, 1.0), 3.0);
         float wrap = clamp((dot(vEnvWorldNormal, envSun) + 0.45) / 1.45, 0.0, 1.0);
         gl_FragColor.rgb += vec3(0.98, 0.84, 0.56) * (backScatter * 0.55 + wrap * 0.14) * uSssStrength;
 
-        // 4. CONTACT AMBIENT OCCLUSION (soft darkening on undersides & deep cliff pillars)
+        // 4. CONTACT AMBIENT OCCLUSION
         float downAO = smoothstep(-0.95, 0.15, vEnvWorldNormal.y);
         gl_FragColor.rgb *= mix(0.76, 1.0, downAO);
       `
@@ -977,6 +1152,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         uniform float uIsolateEnabled;
         uniform int uActiveArenaIdx;
         uniform vec4 uActiveArenaCenter;
+        uniform float uArenaClearProgress;
         uniform float uFogScale;
         uniform float uStoneRepeat;
         uniform float uSssStrength;
@@ -985,6 +1161,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         uniform vec4 uPlazaRings[8];
         varying vec3 vEnvWorldPos;
         ${needNormals ? 'varying vec3 vEnvWorldNormal;' : ''}
+        ${glslNoiseLib}
         `,
       )
       .replace('#include <map_fragment>', `${mapBlock}\n${floorExtra}`)
@@ -1023,12 +1200,13 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         float routeBelowFog = smoothstep(-2.4, -5.2, pDy);
         float isoFog = clamp(max(routeRadFog, max(routeAboveFog, routeBelowFog)), 0.0, 1.0);
 
-        // Keep player's OWN platform clear while fighting inside an arena
-        if (uActiveArenaIdx >= 0) {
+        // Keep player's OWN platform clearing smoothly over 3.0 seconds (uArenaClearProgress 0 -> 1)
+        if (uActiveArenaIdx >= 0 && uArenaClearProgress > 0.001) {
           float dOwn = length(vEnvWorldPos.xz - uActiveArenaCenter.xz);
           float ownDy = vEnvWorldPos.y - uActiveArenaCenter.y;
           if (ownDy >= -1.8 && ownDy <= 9.5) {
-            float inOwnPlatform = 1.0 - smoothstep(uActiveArenaCenter.w + 0.6, uActiveArenaCenter.w + 3.2, dOwn);
+            float clearR = (uActiveArenaCenter.w + 3.2) * uArenaClearProgress;
+            float inOwnPlatform = (1.0 - smoothstep(clearR - 5.5, clearR + 0.5, dOwn)) * uArenaClearProgress;
             isoFog = min(isoFog, 1.0 - inOwnPlatform);
           }
         }
@@ -1044,7 +1222,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
       );
   };
   material.customProgramCacheKey = () =>
-    `bq_v28_${isFloor ? 1 : 0}_${worldPlanarStone ? 1 : 0}_${needNormals ? 1 : 0}_${fogScale.toFixed(2)}_${stoneRepeat.toFixed(2)}_${sssStrength.toFixed(2)}_${rimStrength.toFixed(2)}`;
+    `bq_v29_${isFloor ? 1 : 0}_${worldPlanarStone ? 1 : 0}_${useProcStone ? 1 : 0}_${needNormals ? 1 : 0}_${fogScale.toFixed(2)}_${stoneRepeat.toFixed(2)}_${sssStrength.toFixed(2)}_${rimStrength.toFixed(2)}`;
   material.needsUpdate = true;
 }
 
@@ -1176,6 +1354,128 @@ function extractCorridorCurbBeacons(trimMesh) {
   return beacons;
 }
 
+// Sculpt deterministic irregular weathered rock boulders & chipped monolith columns
+// matching the exact OBB dimensions of original Visual_Solid_Pillar obstacles (zero collider change!).
+function sculptIrregularRockGeometry(w, h, d, seed, isTall = false) {
+  const segW = Math.max(6, Math.min(10, Math.round(w * 2.2)));
+  const segH = isTall ? 10 : Math.max(5, Math.min(8, Math.round(h * 2.6)));
+  const segD = Math.max(6, Math.min(10, Math.round(d * 2.2)));
+  const geo = new THREE.BoxGeometry(w, h, d, segW, segH, segD);
+  const pos = geo.attributes.position;
+
+  const h3 = (x, y, z) => {
+    const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed * 19.37) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const noise3 = (x, y, z) => {
+    const ix = Math.floor(x); const iy = Math.floor(y); const iz = Math.floor(z);
+    const fx = x - ix; const fy = y - iy; const fz = z - iz;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const uz = fz * fz * (3 - 2 * fz);
+    const l = (a, b, t) => a + (b - a) * t;
+    const n000 = h3(ix, iy, iz); const n100 = h3(ix + 1, iy, iz);
+    const n010 = h3(ix, iy + 1, iz); const n110 = h3(ix + 1, iy + 1, iz);
+    const n001 = h3(ix, iy, iz + 1); const n101 = h3(ix + 1, iy, iz + 1);
+    const n011 = h3(ix, iy + 1, iz + 1); const n111 = h3(ix + 1, iy + 1, iz + 1);
+    return l(
+      l(l(n000, n100, ux), l(n010, n110, ux), uy),
+      l(l(n001, n101, ux), l(n011, n111, ux), uy),
+      uz,
+    );
+  };
+  const fbm3 = (x, y, z) =>
+    noise3(x, y, z) * 0.55 +
+    noise3(x * 2.13 + 3.1, y * 2.07 + 1.7, z * 2.11 + 5.2) * 0.30 +
+    noise3(x * 4.2 + 7.4, y * 4.1 + 2.9, z * 4.3 + 1.1) * 0.15;
+
+  const halfW = w * 0.5;
+  const halfH = h * 0.5;
+  const halfD = d * 0.5;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    const nx = x / Math.max(0.01, halfW); // -1..1
+    const ny = Math.max(0, Math.min(1, (y + halfH) / Math.max(0.01, h))); // clamp 0..1 to avoid negative Math.pow NaN!
+    const nz = z / Math.max(0.01, halfD); // -1..1
+
+    // Round off sharp 90-degree cube corners organically so rocks read as carved natural boulders
+    const cornerness = Math.max(0, Math.abs(nx) * Math.abs(nz) - 0.35);
+    const taperTop = isTall ? 1.0 - ny * 0.10 : 1.0 - Math.pow(ny, 2.4) * 0.22;
+    const baseFlare = 1.0 + Math.pow(Math.max(0, 1.0 - ny * 3.0), 2.0) * 0.05;
+    const radialScale = taperTop * baseFlare * (1.0 - cornerness * (isTall ? 0.18 : 0.28));
+
+    const n = fbm3(x * 0.85 + seed, y * 0.95, z * 0.85 + seed * 0.7) * 2.0 - 1.0;
+    const chisel = noise3(x * 1.6 - seed, y * 1.3 + seed, z * 1.6) * 2.0 - 1.0;
+    const disp = n * (isTall ? 0.16 : 0.22) + chisel * 0.08;
+
+    x = x * radialScale + nx * disp;
+    z = z * radialScale + nz * disp;
+
+    // Keep base firmly planted at ground (-halfH); bevel & slope top naturally
+    if (ny > 0.05) {
+      const topSlope = ny > 0.82 ? (n * (isTall ? 0.22 : 0.16) - cornerness * (isTall ? 0.28 : 0.32)) : n * 0.08;
+      y = Math.max(-halfH, y + topSlope * Math.min(1, ny * 2.2));
+    } else {
+      y = -halfH;
+    }
+
+    // Clamp protrusion so rocks NEVER interfere with combat movement around COL_* boxes
+    x = Math.max(-halfW * 1.06, Math.min(halfW * 1.06, x));
+    z = Math.max(-halfD * 1.06, Math.min(halfD * 1.06, z));
+
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Return a cloned BufferGeometry containing ONLY the deep bridge piers (minY < -6.5)
+// so original boxy arena obstacles are cleanly hidden while bridge supports & COL_* stay intact!
+export function hidePlayableObstaclesInPillarMesh(pillarMesh) {
+  const geo = pillarMesh?.geometry;
+  const pos = geo?.attributes?.position;
+  if (!pos) return;
+  const idx = geo.index;
+  const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+  const va = new THREE.Vector3(); const vb = new THREE.Vector3(); const vc = new THREE.Vector3();
+  const parent = new Map();
+  const find = (a) => { while (parent.get(a) !== a) { parent.set(a, parent.get(parent.get(a))); a = parent.get(a); } return a; };
+  const union = (a, b) => { const ra = find(a); const rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+  const key = (v) => `${Math.round(v.x * 20)},${Math.round(v.y * 20)},${Math.round(v.z * 20)}`;
+
+  const tris = [];
+  for (let i = 0; i < triCount; i++) {
+    const i0 = idx ? idx.getX(i * 3) : i * 3;
+    const i1 = idx ? idx.getX(i * 3 + 1) : i * 3 + 1;
+    const i2 = idx ? idx.getX(i * 3 + 2) : i * 3 + 2;
+    va.fromBufferAttribute(pos, i0).applyMatrix4(pillarMesh.matrixWorld);
+    vb.fromBufferAttribute(pos, i1).applyMatrix4(pillarMesh.matrixWorld);
+    vc.fromBufferAttribute(pos, i2).applyMatrix4(pillarMesh.matrixWorld);
+    const ks = [key(va), key(vb), key(vc)];
+    for (const k of ks) if (!parent.has(k)) parent.set(k, k);
+    union(ks[0], ks[1]); union(ks[1], ks[2]);
+    tris.push({ i0, i1, i2, root: ks[0], minY: Math.min(va.y, vb.y, vc.y) });
+  }
+  const compMinY = new Map();
+  for (const t of tris) {
+    const r = find(t.root);
+    compMinY.set(r, Math.min(compMinY.get(r) ?? Infinity, t.minY));
+  }
+  const keepIdx = [];
+  for (const t of tris) {
+    const r = find(t.root);
+    if ((compMinY.get(r) ?? 0) <= -6.5) {
+      keepIdx.push(t.i0, t.i1, t.i2);
+    }
+  }
+  const newGeo = geo.clone();
+  newGeo.setIndex(keepIdx);
+  pillarMesh.geometry = newGeo;
+}
+
 export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTex, uniforms, { isMobilePerf = false } = {}) {
   const root = new THREE.Group();
   root.name = 'Environment_Props';
@@ -1192,6 +1492,20 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTe
     metalness: 0.08,
   });
   applyZonedAtmosphereFog(stoneTrimMat, uniforms, { worldPlanarStone: true, stoneRepeat: 0.36, fogScale: 0.88, sssStrength: 0.05, rimStrength: 0.28 });
+
+  // Procedural GLSL Perlin + Voronoi + GGX Specular PBR material for irregular sculpted stone obstacles & ruins
+  const irregularRockMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.62,
+    metalness: 0.06,
+  });
+  applyZonedAtmosphereFog(irregularRockMat, uniforms, {
+    proceduralStonePBR: true,
+    stoneRepeat: 0.42,
+    fogScale: 0.92,
+    sssStrength: 0.09,
+    rimStrength: 0.34,
+  });
 
   const capStoneMat = new THREE.MeshStandardMaterial({
     color: 0xe6eae8,
@@ -1234,39 +1548,38 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTe
   });
   applyZonedAtmosphereFog(goldCrystalMat, uniforms, { fogScale: 0.75, sssStrength: 0.48, rimStrength: 0.55 });
 
-  // 1. OBB-aligned carved stone caps & gold bands for obstacle blocks & temple pillars
+  // 1. Replace boxy obstacle blocks & Boss Sanctum pillars with sculpted irregular GLSL stone boulders!
   if (pillarMesh) {
     const comps = extractPillarComponents(pillarMesh);
     const obstacles = comps.filter((c) => c.minY > -6.5 && c.h <= 5.5);
     if (obstacles.length > 0) {
-      const capInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), capStoneMat, obstacles.length * 2);
-      const bandInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), goldInlayMat, obstacles.length);
-      const dummy = new THREE.Object3D();
-      obstacles.forEach((o, i) => {
-        const isTall = o.h > 3.2;
-        dummy.position.set(o.cx, o.minY + 0.11, o.cz); dummy.rotation.set(0, o.yaw, 0); dummy.scale.set(o.w + 0.14, 0.22, o.d + 0.14); dummy.updateMatrix();
-        capInst.setMatrixAt(i * 2, dummy.matrix);
-        dummy.position.set(o.cx, o.maxY + (isTall ? 0.11 : 0.08), o.cz); dummy.scale.set(o.w + 0.12, isTall ? 0.22 : 0.16, o.d + 0.12); dummy.updateMatrix();
-        capInst.setMatrixAt(i * 2 + 1, dummy.matrix);
-        dummy.position.set(o.cx, o.minY + (isTall ? o.h * 0.72 : o.h * 0.62), o.cz); dummy.scale.set(o.w + 0.06, isTall ? 0.11 : 0.08, o.d + 0.06); dummy.updateMatrix();
-        bandInst.setMatrixAt(i, dummy.matrix);
-      });
-      capInst.instanceMatrix.needsUpdate = true; bandInst.instanceMatrix.needsUpdate = true;
-      capInst.castShadow = true; capInst.receiveShadow = true;
-      root.add(capInst, bandInst);
+      // Hide original sharp-cornered box triangles inside Visual_Solid_Pillar (bridge piers remain untouched)
+      hidePlayableObstaclesInPillarMesh(pillarMesh);
 
       const rng = mulberry32(4411);
-      const shardGeo = new THREE.OctahedronGeometry(0.22, 0);
-      obstacles.forEach((o) => {
-        if (o.h > 3.2 || rng() < 0.4) return;
-        const localX = (rng() > 0.5 ? 1 : -1) * (o.w * 0.34);
-        const localZ = (rng() > 0.5 ? 1 : -1) * (o.d * 0.34);
-        const cosY = Math.cos(o.yaw); const sinY = Math.sin(o.yaw);
-        const shard = new THREE.Mesh(shardGeo, cyanCrystalMat);
-        shard.position.set(o.cx + localX * cosY + localZ * sinY, o.maxY + 0.26, o.cz - localX * sinY + localZ * cosY);
-        shard.scale.set(0.7, 1.25, 0.7);
-        shard.rotation.set(0.18, rng() * Math.PI, -0.14);
-        root.add(shard);
+      const shardGeo = new THREE.OctahedronGeometry(0.24, 0);
+      obstacles.forEach((o, i) => {
+        const isTall = o.h > 3.2;
+        const rockGeo = sculptIrregularRockGeometry(o.w, o.h, o.d, 10.7 + i * 3.17, isTall);
+        const rockMesh = new THREE.Mesh(rockGeo, irregularRockMat);
+        rockMesh.position.set(o.cx, o.cy, o.cz);
+        rockMesh.rotation.y = o.yaw;
+        rockMesh.castShadow = true;
+        rockMesh.receiveShadow = true;
+        root.add(rockMesh);
+
+        // Keep tall monolith boulders pure carved natural stone (no rigid box band protrusion)
+        if (!isTall && rng() >= 0.35) {
+          // Small glowing cyan crystal cluster sprouting organically from boulder shoulder
+          const localX = (rng() > 0.5 ? 1 : -1) * (o.w * 0.26);
+          const localZ = (rng() > 0.5 ? 1 : -1) * (o.d * 0.26);
+          const cosY = Math.cos(o.yaw); const sinY = Math.sin(o.yaw);
+          const shard = new THREE.Mesh(shardGeo, cyanCrystalMat);
+          shard.position.set(o.cx + localX * cosY + localZ * sinY, o.maxY - 0.08, o.cz - localX * sinY + localZ * cosY);
+          shard.scale.set(0.8, 1.45, 0.8);
+          shard.rotation.set(0.22, rng() * Math.PI, -0.18);
+          root.add(shard);
+        }
       });
     }
   }

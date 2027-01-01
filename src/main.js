@@ -101,19 +101,29 @@ class BondQuestApp {
         blocked: this.fullscreenBlocked,
       }),
       trimStitchCount: () => this.world.trimStitchCount || 0,
-      setCorridorFog: (val) => {
+      setCorridorFog: (val, clearSec = 3.0) => {
         const idx = val >= 0.5 ? -1 : findActiveArenaIndex(this.player.x, this.player.y, this.player.z);
-        this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, idx, true, 1.0);
+        this.world.lastArenaIdx = idx;
+        this.world.arenaClearElapsed = idx >= 0 ? Math.max(0, Math.min(3.0, clearSec)) : 0.0;
+        const lin = idx >= 0 ? this.world.arenaClearElapsed / 3.0 : 0.0;
+        const eased = 1 - Math.pow(1 - lin, 3);
+        this.world.atmoUniforms.uArenaClearProgress.value = eased;
         this.world.atmoUniforms.uIsolateEnabled.value = 1.0;
         this.world.atmoUniforms.uActiveArenaIdx.value = idx;
+        this.world.atmoUniforms.uPlayerPos.value.set(this.player.x, this.player.y, this.player.z);
         if (idx >= 0 && ARENA_ZONES[idx]) {
           const a = ARENA_ZONES[idx];
           this.world.atmoUniforms.uActiveArenaCenter.value.set(a.x, a.y, a.z, a.r);
-          this.world.isoMistCurrentRadius = a.r + 14.5;
-          this.world.isoMistCurrentCenter.set(a.x, a.y, a.z);
+          this.world.isoMistCurrentRadius = 16.2 + (a.r + 14.5 - 16.2) * eased;
+          this.world.isoMistCurrentCenter.set(this.player.x, this.player.y, this.player.z).lerp(new THREE.Vector3(a.x, a.y, a.z), eased);
+          if (this.world.planarReflector) {
+            this.world.planarReflector.visible = true;
+            this.world.planarReflector.position.set(a.x, a.y + 0.05, a.z);
+          }
         } else {
           this.world.isoMistCurrentRadius = 16.2;
           this.world.isoMistCurrentCenter.set(this.player.x, this.player.y, this.player.z);
+          if (this.world.planarReflector) this.world.planarReflector.visible = false;
         }
         if (this.world.isoMistDome) {
           this.world.isoMistDome.visible = true;
