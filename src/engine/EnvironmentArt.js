@@ -1013,39 +1013,23 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         float openFog = clamp((smoothstep(uFogNear, uFogFar, camDist) * 0.68 * uFogDensity + smoothstep(-2.2, -13.5, vEnvWorldPos.y) * 0.72) * uFogScale, 0.0, 0.88);
         openFog *= (1.0 - smoothstep(6.0, 19.0, camDist) * 0.0); // keep title crisp
 
-        // Mode B: STRICT PER-PLATFORM ISOLATION (uIsolateEnabled == 1)
-        // Rule: From ANY platform or corridor, you CANNOT see ANY other platform.
-        // Visible = ONLY your current platform (if standing on one) + 6.8–14.5m next reachable route!
+        // Mode B: Smooth 6.8–14.5m Player Visibility Radius (v2.8.1)
+        // Never hard-hide an approaching platform before the player steps onto it!
+        // Everything within 6.8m of the player is crisp, smoothly fading into mist across 6.8–14.5m.
         float pDistXZ = length(vEnvWorldPos.xz - uPlayerPos.xz);
         float pDy = vEnvWorldPos.y - uPlayerPos.y;
-        float routeRadFog = smoothstep(6.8, 14.5, pDistXZ + vNoise * 0.65);
-        float routeAboveFog = smoothstep(2.6, 5.2, pDy);
-        float routeBelowFog = smoothstep(-1.8, -4.0, pDy);
+        float routeRadFog = smoothstep(6.8, 14.5, pDistXZ + vNoise * 0.55);
+        float routeAboveFog = smoothstep(3.2, 6.2, pDy);
+        float routeBelowFog = smoothstep(-2.4, -5.2, pDy);
         float isoFog = clamp(max(routeRadFog, max(routeAboveFog, routeBelowFog)), 0.0, 1.0);
 
-        // Keep player's OWN platform 100% crisp & clear (uActiveArenaCenter = current platform)
-        float inOwnPlatform = 0.0;
+        // Keep player's OWN platform clear while fighting inside an arena
         if (uActiveArenaIdx >= 0) {
           float dOwn = length(vEnvWorldPos.xz - uActiveArenaCenter.xz);
           float ownDy = vEnvWorldPos.y - uActiveArenaCenter.y;
           if (ownDy >= -1.8 && ownDy <= 9.5) {
-            // Allow clear view of own platform + subtle fade across exit ramp (starts at r + 1.0)
-            inOwnPlatform = 1.0 - smoothstep(uActiveArenaCenter.w + 0.6, uActiveArenaCenter.w + 3.2, dOwn);
-          }
-          isoFog = min(isoFog, 1.0 - inOwnPlatform);
-        }
-
-        // Hard-block ANY fragment belonging to a DIFFERENT platform (j != uActiveArenaIdx),
-        // even if it hovers nearby overhead or underneath!
-        if (inOwnPlatform < 0.5) {
-          for (int i = 0; i < 11; i++) {
-            if (i == uActiveArenaIdx) continue;
-            vec4 other = uArenas[i];
-            float dOther = length(vEnvWorldPos.xz - other.xz);
-            float dyOther = abs(vEnvWorldPos.y - other.y);
-            if (dOther < other.w + 0.5 && dyOther < 8.0) {
-              isoFog = 1.0;
-            }
+            float inOwnPlatform = 1.0 - smoothstep(uActiveArenaCenter.w + 0.6, uActiveArenaCenter.w + 3.2, dOwn);
+            isoFog = min(isoFog, 1.0 - inOwnPlatform);
           }
         }
 

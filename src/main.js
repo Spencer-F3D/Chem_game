@@ -647,19 +647,20 @@ class BondQuestApp {
 
   _syncSealWallVisibility(activeArenaIdx) {
     if (!this.worldLoaded) return;
-    const refX = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].x : this.player.x;
-    const refY = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].y : this.player.y;
-    const refZ = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].z : this.player.z;
-    const maxDist = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx].r + 11.5 : 15.0;
+    const ownArena = activeArenaIdx >= 0 ? ARENA_ZONES[activeArenaIdx] : null;
     for (const sw of this.sealWalls) {
       if (!sw.visual) continue;
       if (!sw.active) {
         sw.visual.root.visible = false;
         continue;
       }
-      const d = Math.hypot(sw.x - refX, sw.z - refZ);
-      const dy = Math.abs(sw.y - refY);
-      sw.visual.root.visible = d <= maxDist && dy <= 7.5;
+      const dPlayer = Math.hypot(sw.x - this.player.x, sw.z - this.player.z);
+      const dyPlayer = Math.abs(sw.y - this.player.y);
+      const nearPlayer = dPlayer <= 16.5 && dyPlayer <= 6.5;
+      const inOwnArena = ownArena
+        ? Math.hypot(sw.x - ownArena.x, sw.z - ownArena.z) <= ownArena.r + 11.5 && Math.abs(sw.y - ownArena.y) <= 7.5
+        : false;
+      sw.visual.root.visible = nearPlayer || inOwnArena;
     }
   }
 
