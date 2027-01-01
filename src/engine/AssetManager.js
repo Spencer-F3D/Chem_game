@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildCollisionGrid, makeTriangle } from './CollisionGrid.js';
 
@@ -162,18 +163,18 @@ export class AssetManager {
 
     if (kind === 'chest') {
       const base = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.95, 1.05),
-        new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.45, metalness: 0.35 }),
+        new RoundedBoxGeometry(1.5, 0.95, 1.05, 2, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0xa14a0c, roughness: 0.48, metalness: 0.42 }),
       );
       base.position.y = 0.475;
       base.castShadow = true;
       root.add(base);
 
       const trim = new THREE.Mesh(
-        new THREE.BoxGeometry(1.56, 0.18, 1.11),
-        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.4 }),
+        new RoundedBoxGeometry(1.58, 0.2, 1.13, 2, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.36, roughness: 0.3, metalness: 0.78 }),
       );
-      trim.position.y = 0.82;
+      trim.position.y = 0.80;
       root.add(trim);
 
       const ring = new THREE.Mesh(
@@ -189,8 +190,8 @@ export class AssetManager {
 
     if (kind === 'console') {
       const ped = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 1.1, 0.9),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.2 }),
+        new RoundedBoxGeometry(1.2, 1.1, 0.9, 2, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.56, metalness: 0.26 }),
       );
       ped.position.y = 0.55;
       ped.castShadow = true;
@@ -201,7 +202,7 @@ export class AssetManager {
         emissive: color,
         emissiveIntensity: 0.65,
       });
-      const screen = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.65, 0.14), screenMat);
+      const screen = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.65, 0.14, 2, 0.03), screenMat);
       screen.position.set(0, 1.35, 0.1);
       screen.rotation.x = -0.35;
       root.add(screen);
@@ -217,28 +218,35 @@ export class AssetManager {
       return { root, coreMat: screenMat, ringMat: ring.material };
     }
 
-    // Default: Stage Gate Portal (ruin stone arch with crisp emissive veil)
-    const pillarGeo = new THREE.BoxGeometry(0.52, 3.65, 0.52);
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.62, metalness: 0.2 });
+    // Default: Stage Gate Portal (beveled basalt arch with brushed-metal trim & glowing veil)
+    const pillarGeo = new RoundedBoxGeometry(0.54, 3.65, 0.54, 2, 0.06);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x455667, roughness: 0.66, metalness: 0.14 });
+    const plinthGeo = new RoundedBoxGeometry(0.72, 0.28, 0.72, 2, 0.05);
+    const leftPlinth = new THREE.Mesh(plinthGeo, pillarMat);
+    leftPlinth.position.set(-1.55, 0.14, 0);
+    const rightPlinth = new THREE.Mesh(plinthGeo, pillarMat);
+    rightPlinth.position.set(1.55, 0.14, 0);
+
     const left = new THREE.Mesh(pillarGeo, pillarMat);
     left.position.set(-1.55, 1.82, 0);
     left.castShadow = true;
     const right = new THREE.Mesh(pillarGeo, pillarMat);
     right.position.set(1.55, 1.82, 0);
     right.castShadow = true;
-    const top = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.5, 0.66), pillarMat);
+    const top = new THREE.Mesh(new RoundedBoxGeometry(3.88, 0.52, 0.68, 2, 0.06), pillarMat);
     top.position.set(0, 3.7, 0);
     top.castShadow = true;
 
     const goldCapMat = new THREE.MeshStandardMaterial({
       color: 0xe6b55d,
       emissive: 0xc27b1d,
-      emissiveIntensity: 0.3,
-      roughness: 0.38,
-      metalness: 0.5,
+      emissiveIntensity: 0.24,
+      roughness: 0.30,
+      metalness: 0.78,
     });
-    const capTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.14, 0.74), goldCapMat);
+    const capTop = new THREE.Mesh(new RoundedBoxGeometry(4.06, 0.16, 0.78, 2, 0.04), goldCapMat);
     capTop.position.set(0, 3.98, 0);
+    root.add(leftPlinth, rightPlinth);
 
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0xe11d48,

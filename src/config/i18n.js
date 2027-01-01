@@ -6,7 +6,7 @@ export const UI_STRINGS = {
   en: {
     gameTitle: 'BOND QUEST V2',
     gameSubtitle: '3D Chemistry Action Adventure',
-    versionBadge: 'v2.10.0 · 3D MAP',
+    versionBadge: 'v2.11.0 · 3D MAP',
     startTutorial: 'Start Game',
     openSandbox: 'Open-World Sandbox',
     controlsTitle: 'Controls',
@@ -109,7 +109,7 @@ export const UI_STRINGS = {
   zh: {
     gameTitle: '鍵界 BOND QUEST V2',
     gameSubtitle: '3D 化學鍵動作冒險遊戲',
-    versionBadge: 'v2.10.0 · 3D 立體地圖',
+    versionBadge: 'v2.11.0 · 3D 立體地圖',
     startTutorial: '開始遊戲',
     openSandbox: '直接進入大世界沙盒',
     controlsTitle: '操作',

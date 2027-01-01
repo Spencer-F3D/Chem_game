@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CAMERA } from '../config/constants.js';
 import {
   ARENA_ZONES,
@@ -197,7 +198,7 @@ export class WorldScene {
     });
     applyZonedAtmosphereFog(floorMat, this.atmoUniforms, {
       isFloor: true,
-      proceduralStonePBR: true,
+      surfaceKind: 'stone',
       stoneRepeat: 0.42,
       fogScale: 0.88,
       sssStrength: 0.04,
@@ -205,17 +206,13 @@ export class WorldScene {
     });
 
     const sideMat = new THREE.MeshStandardMaterial({
-      color: 0xd4dcdf,
-      map: stoneTex.cliff.map,
-      normalMap: stoneTex.cliff.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: stoneTex.cliff.roughnessMap,
-      roughness: 0.90,
-      metalness: 0.04,
+      color: 0xffffff,
+      roughness: 0.78,
+      metalness: 0.05,
     });
     applyZonedAtmosphereFog(sideMat, this.atmoUniforms, {
-      worldPlanarStone: true,
-      stoneRepeat: 0.22,
+      surfaceKind: 'stone',
+      stoneRepeat: 0.28,
       fogScale: 0.96,
       sssStrength: 0.04,
       rimStrength: 0.22,
@@ -223,50 +220,38 @@ export class WorldScene {
 
     const trimMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: stoneTex.trim.map,
-      normalMap: stoneTex.trim.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: stoneTex.trim.roughnessMap,
-      roughness: 0.82,
+      roughness: 0.70,
       metalness: 0.08,
     });
     applyZonedAtmosphereFog(trimMat, this.atmoUniforms, {
-      worldPlanarStone: true,
-      stoneRepeat: 0.42,
+      surfaceKind: 'basalt',
+      stoneRepeat: 0.48,
       fogScale: 0.92,
       sssStrength: 0.05,
       rimStrength: 0.30,
     });
 
     const stairTrimMat = new THREE.MeshStandardMaterial({
-      color: 0xf0f4f5,
-      map: stoneTex.trim.map,
-      normalMap: stoneTex.trim.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: stoneTex.trim.roughnessMap,
-      roughness: 0.82,
+      color: 0xffffff,
+      roughness: 0.70,
       metalness: 0.08,
     });
     applyZonedAtmosphereFog(stairTrimMat, this.atmoUniforms, {
-      worldPlanarStone: true,
-      stoneRepeat: 0.42,
+      surfaceKind: 'basalt',
+      stoneRepeat: 0.48,
       fogScale: 0.92,
       sssStrength: 0.05,
       rimStrength: 0.30,
     });
 
     const pillarMat = new THREE.MeshStandardMaterial({
-      color: 0xe6eaea,
-      map: stoneTex.cliff.map,
-      normalMap: stoneTex.cliff.normalMap,
-      normalScale: new THREE.Vector2(1.0, 1.0),
-      roughnessMap: stoneTex.cliff.roughnessMap,
-      roughness: 0.86,
-      metalness: 0.05,
+      color: 0xffffff,
+      roughness: 0.76,
+      metalness: 0.06,
     });
     applyZonedAtmosphereFog(pillarMat, this.atmoUniforms, {
-      worldPlanarStone: true,
-      stoneRepeat: 0.24,
+      surfaceKind: 'stone',
+      stoneRepeat: 0.30,
       fogScale: 0.94,
       sssStrength: 0.06,
       rimStrength: 0.26,
@@ -285,14 +270,12 @@ export class WorldScene {
 
     const jumpSideMat = new THREE.MeshStandardMaterial({
       color: 0xdec493,
-      map: stoneTex.cliff.map,
-      roughnessMap: stoneTex.cliff.roughnessMap,
-      roughness: 0.84,
+      roughness: 0.72,
       metalness: 0.08,
     });
     applyZonedAtmosphereFog(jumpSideMat, this.atmoUniforms, {
-      worldPlanarStone: true,
-      stoneRepeat: 0.34,
+      surfaceKind: 'stone',
+      stoneRepeat: 0.36,
       fogScale: 0.86,
     });
 
@@ -307,17 +290,18 @@ export class WorldScene {
     applyZonedAtmosphereFog(cpMat, this.atmoUniforms, { fogScale: 0.55 });
 
     const portalMat = new THREE.MeshStandardMaterial({
-      color: 0xde8a1e,
-      emissive: 0x995308,
-      emissiveIntensity: 0.30,
-      roughness: 0.44,
-      metalness: 0.42,
+      color: 0xd9922c,
+      emissive: 0x7c4308,
+      emissiveIntensity: 0.18,
+      roughness: 0.34,
+      metalness: 0.78,
     });
-    applyZonedAtmosphereFog(portalMat, this.atmoUniforms, { fogScale: 0.65 });
+    applyZonedAtmosphereFog(portalMat, this.atmoUniforms, { surfaceKind: 'metal', fogScale: 0.65, rimStrength: 0.38 });
 
     let trimMesh = null;
     let stairTrimMesh = null;
     let pillarMesh = null;
+    let portalMesh = null;
     gltfScene.traverse((obj) => {
       if (!obj.isMesh) return;
       if (obj.name.startsWith('COL_')) {
@@ -358,6 +342,7 @@ export class WorldScene {
           break;
         case 'Visual_Solid_Portal':
           obj.material = portalMat;
+          portalMesh = obj;
           break;
         default:
           break;
@@ -370,8 +355,8 @@ export class WorldScene {
       this._stitchTrimCorners(trimMesh, stairTrimMesh);
     }
 
-    // Build ruin props, curb-mounted beacon guides, crystal clusters, checkpoint halos & soft motes
-    const props = buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTex, this.atmoUniforms, {
+    // Build ruin props, beveled portal brackets, curb-mounted beacon guides, crystals & motes
+    const props = buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, portalMesh, stoneTex, this.atmoUniforms, {
       isMobilePerf: this.isMobilePerf,
     });
     this.envPropsGroup.add(props.group);
@@ -638,7 +623,7 @@ export class WorldScene {
     const mat = Array.isArray(trimMesh.material) ? trimMesh.material[0] : trimMesh.material;
     const dummy = new THREE.Object3D();
     if (beamSpecs.length > 0) {
-      const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, beamSpecs.length);
+      const bInst = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.08), mat, beamSpecs.length);
       beamSpecs.forEach((sp, i) => {
         dummy.position.set(sp.x, sp.y, sp.z);
         dummy.rotation.set(0, sp.yaw, 0);

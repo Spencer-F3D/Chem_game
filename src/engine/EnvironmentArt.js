@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
 // Key battle / rest arena zones derived from world.glb (stage-map v016).
@@ -792,6 +793,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
   isFloor = false,
   worldPlanarStone = false,
   proceduralStonePBR = false,
+  surfaceKind = null, // 'stone' | 'basalt' | 'metal' | 'crystal' | null
   stoneRepeat = 0.22,
   fogScale = 1.0,
   sssStrength = 0.08,
@@ -802,7 +804,11 @@ export function applyZonedAtmosphereFog(material, uniforms, {
   material.userData = { ...(material.userData || {}), bqEnvApplied: true };
   material.fog = false;
   const needNormals = Boolean(useNormals);
-  const useProcStone = Boolean(proceduralStonePBR && needNormals);
+  const resolvedKind = surfaceKind || (proceduralStonePBR ? 'stone' : null);
+  const useProcStone = Boolean((resolvedKind === 'stone' || resolvedKind === 'basalt') && needNormals);
+  const useMetal = Boolean(resolvedKind === 'metal' && needNormals);
+  const useCrystal = Boolean(resolvedKind === 'crystal' && needNormals);
+  const isBasalt = resolvedKind === 'basalt';
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
@@ -854,14 +860,13 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         `,
       );
 
-    // Pure GLSL Perlin/Gradient Noise + Voronoi Cellular Noise helpers for real-time rock shader
-    const glslNoiseLib = useProcStone
+    // Pure GLSL 3-layer procedural surface library (noise, brushed metal, crystal frost, GGX BRDF)
+    const glslNoiseLib = (useProcStone || useMetal || useCrystal)
       ? /* glsl */ `
         vec2 bqHash22(vec2 p) {
           p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
           return fract(sin(p) * 43758.5453123);
         }
-        // Perlin-style gradient noise [-1, 1]
         float bqPerlin(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
@@ -883,12 +888,10 @@ export function applyZonedAtmosphereFog(material, uniforms, {
           }
           return v;
         }
-        // Voronoi cellular noise returning vec2(minDist F1, edgeGap F2 - F1)
         vec2 bqVoronoi(vec2 p) {
           vec2 n = floor(p);
           vec2 f = fract(p);
-          float md1 = 8.0;
-          float md2 = 8.0;
+          float md1 = 8.0; float md2 = 8.0;
           for (int j = -1; j <= 1; j++) {
             for (int i = -1; i <= 1; i++) {
               vec2 g = vec2(float(i), float(j));
@@ -899,30 +902,39 @@ export function applyZonedAtmosphereFog(material, uniforms, {
               else if (d < md2) { md2 = d; }
             }
           }
-          float f1 = sqrt(md1);
-          float f2 = sqrt(md2);
-          return vec2(f1, f2 - f1);
+          return vec2(sqrt(md1), sqrt(md2) - sqrt(md1));
         }
-        // Combined natural stone height field (slab bevels + Perlin weathering + soft Voronoi veins)
-        float bqStoneHeight(vec2 p, float isFloorSlab) {
-          float macro = bqFbm(p * 0.58);
-          vec2 vor = bqVoronoi(p * 0.92 + macro * 0.48);
-          float crack = (1.0 - smoothstep(0.012, 0.11, vor.y)) * 0.48;
-          float micro = bqFbm(p * 4.2);
-          float h = macro * 0.58 + micro * 0.30 - crack * 0.22 + vor.x * 0.12;
+        // Combined 3-layer stone/basalt height field: beveled masonry + per-slab height offset + subtle weathering cracks
+        float bqStoneHeight(vec2 p, float isFloorSlab, float isWall) {
+          float lowFreq = bqFbm(p * 0.34);
+          float macro = bqFbm(p * 0.72);
+          vec2 vor = bqVoronoi(p * 0.96 + macro * 0.45);
+          float crack = (1.0 - smoothstep(0.010, 0.095, vor.y)) * ${isBasalt ? '0.42' : '0.38'};
+          float micro = bqFbm(p * 4.4);
+          float h = lowFreq * 0.30 + macro * 0.38 + micro * 0.24 - crack * 0.22 + vor.x * 0.10;
           if (isFloorSlab > 0.5) {
-            // Subtle staggered limestone masonry seams warped by Perlin noise
             vec2 sp = p * vec2(0.55, 1.1);
             float row = floor(sp.y);
             sp.x += mod(row, 2.0) * 0.5;
-            vec2 fp = fract(sp + (macro - 0.5) * 0.04);
+            vec2 cellId = floor(sp);
+            float slabElev = (fract(sin(dot(cellId, vec2(41.2, 19.7))) * 43758.5453) - 0.5) * 0.14;
+            vec2 fp = fract(sp + (macro - 0.5) * 0.032);
             float edge = min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y));
-            float joint = 1.0 - smoothstep(0.010, 0.050, edge);
-            h -= joint * 0.40;
+            float bevel = smoothstep(0.012, 0.075, edge);
+            h = h * 0.65 + (slabElev + bevel * 0.42);
+          } else if (isWall > 0.5) {
+            // Crisp horizontal ashlar courses on vertical cliff walls & ruin sides
+            vec2 sp = p * vec2(0.45, 0.95);
+            float row = floor(sp.y);
+            sp.x += mod(row, 2.0) * 0.5;
+            vec2 fp = fract(sp + (macro - 0.5) * 0.035);
+            float edge = min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y));
+            float bevel = smoothstep(0.015, 0.085, edge);
+            float courseStep = (fract(sin(dot(floor(sp), vec2(27.3, 61.9))) * 43758.5453) - 0.5) * 0.16;
+            h = h * 0.58 + (courseStep + bevel * 0.44);
           }
           return h;
         }
-        // Cook-Torrance GGX Microfacet PBR Specular BRDF
         float bqDistGGX(float NdotH, float rough) {
           float a = rough * rough;
           float a2 = a * a;
@@ -932,9 +944,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         float bqGeomSmith(float NdotV, float NdotL, float rough) {
           float r = rough + 1.0;
           float k = (r * r) / 8.0;
-          float gv = NdotV / max(NdotV * (1.0 - k) + k, 0.001);
-          float gl = NdotL / max(NdotL * (1.0 - k) + k, 0.001);
-          return gv * gl;
+          return (NdotV / max(NdotV * (1.0 - k) + k, 0.001)) * (NdotL / max(NdotL * (1.0 - k) + k, 0.001));
         }
       `
       : '';
@@ -944,69 +954,123 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         vec3 absWn = abs(vEnvWorldNormal);
         vec2 wpUv;
         float isTopFace = 0.0;
+        float isWallFace = 0.0;
         if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
           wpUv = vEnvWorldPos.xz * uStoneRepeat;
           isTopFace = ${isFloor ? '1.0' : '0.0'};
         } else if (absWn.x >= absWn.z) {
           wpUv = vEnvWorldPos.zy * uStoneRepeat;
+          isWallFace = ${isBasalt ? '0.0' : '1.0'};
         } else {
           wpUv = vEnvWorldPos.xy * uStoneRepeat;
+          isWallFace = ${isBasalt ? '0.0' : '1.0'};
         }
-        // Real-time GLSL Perlin + Voronoi stone albedo & weathering color variation
-        float pMacro = bqFbm(wpUv * 0.62);
-        float pFine = bqFbm(wpUv * 3.8);
-        vec2 vorC = bqVoronoi(wpUv * 0.92 + pMacro * 0.48);
-        float crackM = (1.0 - smoothstep(0.012, 0.11, vorC.y)) * 0.44;
-        float cellTint = fract(sin(dot(floor(wpUv * vec2(0.55, 1.1)), vec2(12.9898, 78.233))) * 43758.5453);
-        vec3 colCool = ${isFloor ? 'vec3(0.72, 0.77, 0.79)' : 'vec3(0.36, 0.41, 0.45)'};
-        vec3 colWarm = ${isFloor ? 'vec3(0.86, 0.85, 0.80)' : 'vec3(0.52, 0.53, 0.50)'};
-        vec3 stoneBase = mix(colCool, colWarm, clamp(pMacro * 0.82 + cellTint * 0.18 + vorC.x * 0.12, 0.0, 1.0));
-        stoneBase *= (0.88 + 0.22 * pFine);
-        // Subtle crevice AO on Voronoi veins & masonry joints (organic stone, no heavy turtle-shell lines)
+
+        // Layer 1: Low-frequency procedural variation (avoids harsh flat plastic or noisy salt-and-pepper)
+        float pLow = bqFbm(wpUv * 0.28);
+        float pMacro = bqFbm(wpUv * 0.68);
+        float pFine = bqFbm(wpUv * 4.2);
+        vec2 vorC = bqVoronoi(wpUv * 0.96 + pMacro * 0.45);
+        float crackM = (1.0 - smoothstep(0.010, 0.095, vorC.y)) * ${isBasalt ? '0.45' : '0.38'};
+
+        vec3 colCool = ${isBasalt ? 'vec3(0.20, 0.25, 0.30)' : isFloor ? 'vec3(0.70, 0.75, 0.78)' : 'vec3(0.37, 0.42, 0.46)'};
+        vec3 colWarm = ${isBasalt ? 'vec3(0.31, 0.35, 0.39)' : isFloor ? 'vec3(0.86, 0.85, 0.80)' : 'vec3(0.55, 0.55, 0.51)'};
+        vec3 stoneBase = mix(colCool, colWarm, clamp(pLow * 0.52 + pMacro * 0.42 + vorC.x * 0.10, 0.0, 1.0));
+        stoneBase *= (0.90 + 0.18 * pFine);
+
         float jointAo = 1.0 - crackM * 0.26;
         if (isTopFace > 0.5) {
           vec2 sp = wpUv * vec2(0.55, 1.1);
           float row = floor(sp.y);
           sp.x += mod(row, 2.0) * 0.5;
-          vec2 fp = fract(sp + (pMacro - 0.5) * 0.04);
+          vec2 fp = fract(sp + (pMacro - 0.5) * 0.032);
           float edge = min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y));
-          float joint = 1.0 - smoothstep(0.010, 0.050, edge);
+          float joint = 1.0 - smoothstep(0.010, 0.048, edge);
+          float bevelRim = smoothstep(0.035, 0.068, edge) * (1.0 - smoothstep(0.068, 0.105, edge));
           float blockRnd = fract(sin(dot(floor(sp), vec2(41.2, 19.7))) * 43758.5453);
-          stoneBase *= (0.91 + 0.16 * blockRnd);
-          jointAo *= (1.0 - joint * 0.32);
-          stoneBase = mix(stoneBase, vec3(0.50, 0.55, 0.57), joint * 0.58);
+          stoneBase *= (0.92 + 0.15 * blockRnd);
+          jointAo *= (1.0 - joint * 0.34);
+          stoneBase = mix(stoneBase, vec3(0.47, 0.52, 0.54), joint * 0.62);
+          // Subtle pale worn chamfer along slab edges
+          stoneBase += vec3(0.075, 0.075, 0.07) * bevelRim * (0.55 + 0.45 * pMacro);
+        } else if (isWallFace > 0.5) {
+          vec2 sp = wpUv * vec2(0.45, 0.95);
+          float row = floor(sp.y);
+          sp.x += mod(row, 2.0) * 0.5;
+          vec2 fp = fract(sp + (pMacro - 0.5) * 0.035);
+          float edge = min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y));
+          float joint = 1.0 - smoothstep(0.014, 0.056, edge);
+          float blockRnd = fract(sin(dot(floor(sp), vec2(27.3, 61.9))) * 43758.5453);
+          stoneBase *= (0.88 + 0.20 * blockRnd);
+          jointAo *= (1.0 - joint * 0.38);
+          stoneBase = mix(stoneBase, vec3(0.24, 0.28, 0.31), joint * 0.58);
         }
+
+        // Layer 3: Geometric Edge Wear (brightened worn stone ridges along 3D corners!)
+        float curv = clamp(length(fwidth(vEnvWorldNormal)) * 1.45, 0.0, 1.0);
+        float edgeWear = curv * smoothstep(0.28, 0.85, pMacro);
+        stoneBase = mix(stoneBase, ${isBasalt ? 'vec3(0.50, 0.55, 0.60)' : 'vec3(0.92, 0.90, 0.86)'}, edgeWear * ${isBasalt ? '0.44' : '0.32'});
         diffuseColor.rgb = stoneBase * jointAo;
-        // Real-time procedural height gradient for smooth analytical normal perturbation
-        float bqEps = 0.05;
-        float bqH0 = bqStoneHeight(wpUv, isTopFace);
-        float bqHx = bqStoneHeight(wpUv + vec2(bqEps, 0.0), isTopFace);
-        float bqHy = bqStoneHeight(wpUv + vec2(0.0, bqEps), isTopFace);
+
+        // Layer 2: Analytic procedural normal height gradient
+        float bqEps = 0.048;
+        float bqH0 = bqStoneHeight(wpUv, isTopFace, isWallFace);
+        float bqHx = bqStoneHeight(wpUv + vec2(bqEps, 0.0), isTopFace, isWallFace);
+        float bqHy = bqStoneHeight(wpUv + vec2(0.0, bqEps), isTopFace, isWallFace);
         vec2 bqGrad = vec2(bqHx - bqH0, bqHy - bqH0) / bqEps;
-        // Real-time procedural roughness (smooth damp stone facets ~0.34, gritty seams ~0.92)
-        float bqProcRough = clamp(0.36 + (1.0 - pMacro) * 0.28 + crackM * 0.28 + (1.0 - jointAo) * 0.42, 0.30, 0.96);
+
+        // Low-frequency roughness patches: locally matte vs softly burnished specular sheen
+        float bqProcRough = clamp(${isBasalt ? '0.42' : '0.34'} + (1.0 - pLow) * 0.44 + crackM * 0.26 + (1.0 - jointAo) * 0.40 - edgeWear * 0.14, 0.28, 0.96);
       `
-      : worldPlanarStone && needNormals
+      : useMetal
         ? /* glsl */ `
           vec3 absWn = abs(vEnvWorldNormal);
-          vec2 wpUv;
-          if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
-            wpUv = vEnvWorldPos.xz * uStoneRepeat;
-          } else if (absWn.x >= absWn.z) {
-            wpUv = vEnvWorldPos.zy * uStoneRepeat;
-          } else {
-            wpUv = vEnvWorldPos.xy * uStoneRepeat;
-          }
-          #ifdef USE_MAP
-            vec4 sampledDiffuseColor = texture2D( map, wpUv );
-            diffuseColor *= sampledDiffuseColor;
-          #endif
-          float macroN = sin(vEnvWorldPos.x * 0.14) * cos(vEnvWorldPos.z * 0.14) * 0.045;
-          diffuseColor.rgb *= (1.0 + macroN);
-        `
-        : `#include <map_fragment>`;
+          vec2 mUv = absWn.y > 0.6 ? vEnvWorldPos.xz : (absWn.x > absWn.z ? vEnvWorldPos.zy : vEnvWorldPos.xy);
+          // Fine anisotropic brushed metal streaks + low-frequency patina oxidation variation
+          float streak = bqFbm(vec2(mUv.x * 18.0, mUv.y * 1.8));
+          float microScratch = smoothstep(0.76, 0.96, bqPerlin(vec2(mUv.x * 14.0, mUv.y * 2.6 + streak)) * 0.5 + 0.5);
+          float patina = bqFbm(mUv * 0.48);
+          vec3 bronzeOxide = diffuseColor.rgb * vec3(0.68, 0.72, 0.64);
+          vec3 brightAlloy = mix(diffuseColor.rgb, vec3(0.99, 0.88, 0.64), 0.34);
+          diffuseColor.rgb = mix(bronzeOxide, diffuseColor.rgb, smoothstep(0.28, 0.76, patina));
+          diffuseColor.rgb *= (0.91 + 0.16 * streak);
 
-    const roughBlock = useProcStone
+          // Metallic edge wear (polished bright gold + fine edge scratches on corners)
+          float curv = clamp(length(fwidth(vEnvWorldNormal)) * 1.8, 0.0, 1.0);
+          float mWear = clamp(curv * (0.65 + 0.35 * patina) + microScratch * curv * 0.5, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, brightAlloy, mWear * 0.68);
+          float bqProcRough = clamp(0.24 + (1.0 - patina) * 0.30 + (1.0 - streak) * 0.08 - mWear * 0.18, 0.16, 0.64);
+          vec2 bqGrad = vec2((streak - 0.5) * 0.18, (microScratch - 0.25) * 0.22);
+        `
+        : useCrystal
+          ? /* glsl */ `
+            // Crisp mirror-like faceted crystal core; subtle frosted wear ONLY along sharp edges
+            float curv = clamp(length(fwidth(vEnvWorldNormal)) * 2.1, 0.0, 1.0);
+            float frost = smoothstep(0.18, 0.78, curv);
+            float bqProcRough = mix(0.10, 0.52, frost);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.98, 1.0), frost * 0.42);
+          `
+          : worldPlanarStone && needNormals
+            ? /* glsl */ `
+              vec3 absWn = abs(vEnvWorldNormal);
+              vec2 wpUv;
+              if (absWn.y >= absWn.x && absWn.y >= absWn.z) {
+                wpUv = vEnvWorldPos.xz * uStoneRepeat;
+              } else if (absWn.x >= absWn.z) {
+                wpUv = vEnvWorldPos.zy * uStoneRepeat;
+              } else {
+                wpUv = vEnvWorldPos.xy * uStoneRepeat;
+              }
+              #ifdef USE_MAP
+                vec4 sampledDiffuseColor = texture2D( map, wpUv );
+                diffuseColor *= sampledDiffuseColor;
+              #endif
+              float macroN = sin(vEnvWorldPos.x * 0.14) * cos(vEnvWorldPos.z * 0.14) * 0.045;
+              diffuseColor.rgb *= (1.0 + macroN);
+            `
+            : `#include <map_fragment>`;
+
+    const roughBlock = (useProcStone || useMetal || useCrystal)
       ? /* glsl */ `
         float roughnessFactor = bqProcRough;
       `
@@ -1020,7 +1084,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         `
         : `#include <roughnessmap_fragment>`;
 
-    const stoneBumpBlock = useProcStone
+    const stoneBumpBlock = (useProcStone || useMetal)
       ? /* glsl */ `
         #include <normal_fragment_maps>
         {
@@ -1033,7 +1097,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
           } else {
             tX = vec3(1.0, 0.0, 0.0); tY = vec3(0.0, 1.0, 0.0);
           }
-          float bumpAmp = ${isFloor ? '0.26' : '0.42'};
+          float bumpAmp = ${useMetal ? '0.16' : isFloor ? '0.26' : isBasalt ? '0.32' : '0.38'};
           vec3 pertWorldN = normalize(procWorldN - (tX * bqGrad.x + tY * bqGrad.y) * bumpAmp);
           normal = normalize(mat3(viewMatrix) * pertWorldN);
         }
@@ -1106,7 +1170,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
         vec3 rimColor = mix(vec3(0.56, 0.86, 0.96), vec3(1.0, 0.82, 0.48), sunBias);
         gl_FragColor.rgb += rimColor * fresnel * uRimStrength;
 
-        ${useProcStone ? `
+        ${(useProcStone || useMetal) ? `
           // Extra Microfacet Cook-Torrance GGX Specular Glint reacting to camera angle!
           vec3 bqN = normalize(transpose(mat3(viewMatrix)) * normal);
           vec3 bqH = normalize(envSun + envViewDir);
@@ -1116,22 +1180,40 @@ export function applyZonedAtmosphereFog(material, uniforms, {
           float bqHdotV = max(dot(bqH, envViewDir), 0.0);
           float bqD = bqDistGGX(bqNdotH, bqProcRough);
           float bqG = bqGeomSmith(bqNdotV, bqNdotL, bqProcRough);
-          vec3 bqF0 = vec3(0.055);
+          vec3 bqF0 = ${useMetal ? 'mix(vec3(0.62, 0.45, 0.22), diffuseColor.rgb, 0.65)' : 'vec3(0.055)'};
           vec3 bqF = bqF0 + (1.0 - bqF0) * pow(1.0 - bqHdotV, 5.0);
           vec3 bqSpec = (bqD * bqG * bqF) / max(4.0 * bqNdotV * bqNdotL, 0.001);
-          gl_FragColor.rgb += bqSpec * bqNdotL * vec3(1.0, 0.86, 0.62) * ${isFloor ? '1.35' : '0.85'};
-          // Subtle sky reflection sheen along grazing view angles (damp morning stone)
+          gl_FragColor.rgb += bqSpec * bqNdotL * vec3(1.0, 0.86, 0.62) * ${useMetal ? '1.15' : isFloor ? '1.35' : '0.88'};
           vec3 skyReflCol = mix(vec3(0.68, 0.84, 0.92), vec3(0.98, 0.85, 0.62), sunBias * 0.55);
-          gl_FragColor.rgb += skyReflCol * fresnel * (1.0 - bqProcRough) * ${isFloor ? '0.45' : '0.28'};
+          gl_FragColor.rgb += skyReflCol * fresnel * (1.0 - bqProcRough) * ${useMetal ? '0.48' : isFloor ? '0.45' : '0.26'};
+        ` : ''}
+
+        ${useCrystal ? `
+          // Crisp mirror-facet sparkle with softly frosted edge rim on crystals
+          vec3 cRefl = reflect(-envViewDir, normalize(vEnvWorldNormal));
+          float cGlint = pow(max(0.0, dot(cRefl, envSun)), 42.0);
+          gl_FragColor.rgb += vec3(1.0, 0.96, 0.88) * cGlint * 1.15;
         ` : ''}
 
         float backScatter = pow(clamp(dot(envViewDir, -envSun), 0.0, 1.0), 3.0);
         float wrap = clamp((dot(vEnvWorldNormal, envSun) + 0.45) / 1.45, 0.0, 1.0);
         gl_FragColor.rgb += vec3(0.98, 0.84, 0.56) * (backScatter * 0.55 + wrap * 0.14) * uSssStrength;
 
-        // 4. CONTACT AMBIENT OCCLUSION
+        // 4. CONTACT AMBIENT OCCLUSION (undersides + ground-base junction shadow)
         float downAO = smoothstep(-0.95, 0.15, vEnvWorldNormal.y);
-        gl_FragColor.rgb *= mix(0.76, 1.0, downAO);
+        float baseContact = 1.0;
+        ${(!isFloor) ? `
+          for (int i = 0; i < 11; i++) {
+            vec4 ar = uArenas[i];
+            if (length(vEnvWorldPos.xz - ar.xz) < ar.w + 1.8) {
+              float dGround = vEnvWorldPos.y - ar.y;
+              if (dGround >= -0.25 && dGround < 0.72) {
+                baseContact = min(baseContact, mix(0.66, 1.0, smoothstep(-0.02, 0.65, dGround)));
+              }
+            }
+          }
+        ` : ''}
+        gl_FragColor.rgb *= mix(0.76, 1.0, downAO) * baseContact;
       `
       : '';
 
@@ -1222,7 +1304,7 @@ export function applyZonedAtmosphereFog(material, uniforms, {
       );
   };
   material.customProgramCacheKey = () =>
-    `bq_v29_${isFloor ? 1 : 0}_${worldPlanarStone ? 1 : 0}_${useProcStone ? 1 : 0}_${needNormals ? 1 : 0}_${fogScale.toFixed(2)}_${stoneRepeat.toFixed(2)}_${sssStrength.toFixed(2)}_${rimStrength.toFixed(2)}`;
+    `bq_v211_${resolvedKind || 'std'}_${isFloor ? 1 : 0}_${worldPlanarStone ? 1 : 0}_${needNormals ? 1 : 0}_${fogScale.toFixed(2)}_${stoneRepeat.toFixed(2)}_${sssStrength.toFixed(2)}_${rimStrength.toFixed(2)}`;
   material.needsUpdate = true;
 }
 
@@ -1476,7 +1558,65 @@ export function hidePlayableObstaclesInPillarMesh(pillarMesh) {
   pillarMesh.geometry = newGeo;
 }
 
-export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTex, uniforms, { isMobilePerf = false } = {}) {
+// Attach beveled basalt plinths, brushed-metal corner brackets & chamfered lintel caps
+// to all 6 Visual_Solid_Portal arches from world.glb (zero source file edit, zero extra collision!).
+function buildBeveledPortalAccents(portalMesh, basaltMat, metalMat, root) {
+  if (!portalMesh?.geometry?.attributes?.position) return;
+  const comps = extractPillarComponents(portalMesh);
+  const pillars = comps.filter((c) => c.h > 2.2);
+  const lintels = comps.filter((c) => c.h <= 1.2 && c.w > 2.0);
+  const dummy = new THREE.Object3D();
+
+  if (pillars.length > 0) {
+    const plinthGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.14);
+    const bandGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
+    const plinthInst = new THREE.InstancedMesh(plinthGeo, basaltMat, pillars.length);
+    const bandInst = new THREE.InstancedMesh(bandGeo, metalMat, pillars.length * 2);
+    pillars.forEach((p, i) => {
+      // Chamfered basalt column base plinth
+      dummy.position.set(p.cx, p.minY + 0.19, p.cz);
+      dummy.rotation.set(0, p.yaw, 0);
+      dummy.scale.set(p.w + 0.24, 0.38, p.d + 0.24);
+      dummy.updateMatrix();
+      plinthInst.setMatrixAt(i, dummy.matrix);
+
+      // Lower brushed-metal collar accent
+      dummy.position.set(p.cx, p.minY + 0.56, p.cz);
+      dummy.scale.set(p.w + 0.12, 0.14, p.d + 0.12);
+      dummy.updateMatrix();
+      bandInst.setMatrixAt(i * 2, dummy.matrix);
+
+      // Upper brushed-metal capital collar right below lintel
+      dummy.position.set(p.cx, p.maxY - 0.18, p.cz);
+      dummy.scale.set(p.w + 0.16, 0.18, p.d + 0.16);
+      dummy.updateMatrix();
+      bandInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+    });
+    plinthInst.instanceMatrix.needsUpdate = true;
+    bandInst.instanceMatrix.needsUpdate = true;
+    plinthInst.castShadow = true;
+    plinthInst.receiveShadow = true;
+    root.add(plinthInst, bandInst);
+  }
+
+  if (lintels.length > 0) {
+    const capGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.16);
+    const capInst = new THREE.InstancedMesh(capGeo, basaltMat, lintels.length);
+    lintels.forEach((l, i) => {
+      dummy.position.set(l.cx, l.maxY + 0.08, l.cz);
+      dummy.rotation.set(0, l.yaw, 0);
+      dummy.scale.set(l.w + 0.24, 0.20, l.d + 0.24);
+      dummy.updateMatrix();
+      capInst.setMatrixAt(i, dummy.matrix);
+    });
+    capInst.instanceMatrix.needsUpdate = true;
+    capInst.castShadow = true;
+    capInst.receiveShadow = true;
+    root.add(capInst);
+  }
+}
+
+export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, portalMesh, stoneTex, uniforms, { isMobilePerf = false } = {}) {
   const root = new THREE.Group();
   root.name = 'Environment_Props';
   const animatedRings = [];
@@ -1484,14 +1624,10 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTe
 
   const stoneTrimMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    map: stoneTex.trim.map,
-    normalMap: stoneTex.trim.normalMap,
-    normalScale: new THREE.Vector2(0.95, 0.95),
-    roughnessMap: stoneTex.trim.roughnessMap,
-    roughness: 0.84,
+    roughness: 0.72,
     metalness: 0.08,
   });
-  applyZonedAtmosphereFog(stoneTrimMat, uniforms, { worldPlanarStone: true, stoneRepeat: 0.36, fogScale: 0.88, sssStrength: 0.05, rimStrength: 0.28 });
+  applyZonedAtmosphereFog(stoneTrimMat, uniforms, { surfaceKind: 'basalt', stoneRepeat: 0.44, fogScale: 0.88, sssStrength: 0.05, rimStrength: 0.28 });
 
   // Procedural GLSL Perlin + Voronoi + GGX Specular PBR material for irregular sculpted stone obstacles & ruins
   const irregularRockMat = new THREE.MeshStandardMaterial({
@@ -1500,7 +1636,7 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTe
     metalness: 0.06,
   });
   applyZonedAtmosphereFog(irregularRockMat, uniforms, {
-    proceduralStonePBR: true,
+    surfaceKind: 'stone',
     stoneRepeat: 0.42,
     fogScale: 0.92,
     sssStrength: 0.09,
@@ -1509,44 +1645,43 @@ export function buildEnvironmentProps(checkpoints, pillarMesh, trimMesh, stoneTe
 
   const capStoneMat = new THREE.MeshStandardMaterial({
     color: 0xe6eae8,
-    map: stoneTex.cliff.map,
-    normalMap: stoneTex.cliff.normalMap,
-    normalScale: new THREE.Vector2(1.0, 1.0),
-    roughnessMap: stoneTex.cliff.roughnessMap,
-    roughness: 0.86,
+    roughness: 0.74,
     metalness: 0.06,
   });
-  applyZonedAtmosphereFog(capStoneMat, uniforms, { worldPlanarStone: true, stoneRepeat: 0.24, fogScale: 0.85, sssStrength: 0.08, rimStrength: 0.24 });
+  applyZonedAtmosphereFog(capStoneMat, uniforms, { surfaceKind: 'stone', stoneRepeat: 0.32, fogScale: 0.85, sssStrength: 0.08, rimStrength: 0.24 });
 
   const goldInlayMat = new THREE.MeshStandardMaterial({
-    color: 0xe6b55d,
-    emissive: 0xd9942a,
-    emissiveIntensity: 0.55,
+    color: 0xdfb057,
+    emissive: 0xc27b1d,
+    emissiveIntensity: 0.24,
     roughness: 0.34,
-    metalness: 0.55,
+    metalness: 0.78,
   });
-  applyZonedAtmosphereFog(goldInlayMat, uniforms, { fogScale: 0.7, sssStrength: 0.16, rimStrength: 0.35 });
+  applyZonedAtmosphereFog(goldInlayMat, uniforms, { surfaceKind: 'metal', fogScale: 0.7, sssStrength: 0.14, rimStrength: 0.38 });
 
   const goldGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe5a8, transparent: true, opacity: 0.95 });
   applyZonedAtmosphereFog(goldGlowMat, uniforms, { useNormals: false, fogScale: 0.55 });
 
   const cyanCrystalMat = new THREE.MeshStandardMaterial({
     color: 0x7dd3fc,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.65,
-    roughness: 0.16,
-    metalness: 0.1,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.48,
+    roughness: 0.14,
+    metalness: 0.14,
   });
-  applyZonedAtmosphereFog(cyanCrystalMat, uniforms, { fogScale: 0.75, sssStrength: 0.48, rimStrength: 0.55 });
+  applyZonedAtmosphereFog(cyanCrystalMat, uniforms, { surfaceKind: 'crystal', fogScale: 0.75, sssStrength: 0.52, rimStrength: 0.58 });
 
   const goldCrystalMat = new THREE.MeshStandardMaterial({
     color: 0xfcd34d,
-    emissive: 0xf59e0b,
-    emissiveIntensity: 0.62,
-    roughness: 0.18,
-    metalness: 0.15,
+    emissive: 0xd97706,
+    emissiveIntensity: 0.46,
+    roughness: 0.16,
+    metalness: 0.18,
   });
-  applyZonedAtmosphereFog(goldCrystalMat, uniforms, { fogScale: 0.75, sssStrength: 0.48, rimStrength: 0.55 });
+  applyZonedAtmosphereFog(goldCrystalMat, uniforms, { surfaceKind: 'crystal', fogScale: 0.75, sssStrength: 0.52, rimStrength: 0.58 });
+
+  // 0. Attach chamfered basalt plinths & brushed-metal collars to all 6 gold shortcut portal arches
+  buildBeveledPortalAccents(portalMesh, stoneTrimMat, goldInlayMat, root);
 
   // 1. Replace boxy obstacle blocks & Boss Sanctum pillars with sculpted irregular GLSL stone boulders!
   if (pillarMesh) {

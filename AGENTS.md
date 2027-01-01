@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.10.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`EnvironmentArt.js` 純 GLSL Perlin+Voronoi 即時凹凸／GGX 微表面高光石板 Shader、不規則雕鑿巨石障礙物與 3 秒進平台散霧效果、`CollisionGrid` 掃掠防穿牆物理、無縫護邊缺口銜接、5 道主路封印牆（含 `CP3` 第 3 關前哨與隱形物理側翼）、6 座內嵌流動光幕之答題金色捷徑門、手機觸控與跨平台強制全螢幕＋橫屏鎖定）。
+> 本專案現行版本：**v2.11.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`EnvironmentArt.js` 邊緣倒角與三層程序化材質（石材／玄武岩／拉絲金屬／切面晶體）、不規則雕鑿巨石障礙物與 3 秒進平台散霧效果、`CollisionGrid` 掃掠防穿牆物理、無縫護邊缺口銜接、5 道主路封印牆（含 `CP3` 第 3 關前哨與隱形物理側翼）、6 座內嵌流動光幕之答題金色捷徑門、手機觸控與跨平台強制全螢幕＋橫屏鎖定）。
 > 舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 > 本文件為專案主操作手冊；若任務涉及 `3D模型/` 子工作區，須一併遵守 [`3D模型/AGENTS.md`](3D模型/AGENTS.md)。
 

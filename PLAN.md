@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.10.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.11.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -60,6 +60,9 @@
   - `AssetManager.createSealWallVisual()` 移除巨型玻璃板、硬線框與垂直條紋，改採無邊框羽化流動 GLSL 能量光幕 Shader ＋地面發光門檻線；物理碰撞仍維持寬厚防繞過與掃掠防穿牆（側翼設為 `hideVisual: true`）。
   - 6 座琥珀金捷徑門視覺尺寸精準貼合 `world.glb` 門框真實內洞（`3.49–4.09m × 4.0m`）。
   - 新增 `CP3` 第 3 關前哨主路出口 `seal-s3-outpost`（共 5 道主路封印牆），並以獨立 `enemyGroup: 'outpost'` 綁定 `s3-e1~s3-e4` 與 `gold-s3-skyline`，不影響既有 1–3 關主線通關條件。
+- **Phase 2A.11（`v2.11.0`）— 邊緣倒角與三層程序化材質升級**
+  - 導入 `RoundedBoxGeometry` 微倒角至 6 座 `Visual_Solid_Portal`（新增玄武岩柱礎、拉絲金屬護角環與倒角門楣頂帽）、關卡門框、獎勵寶箱、實驗台與護邊銜接樑，消除生硬 90° 直角。
+  - GLSL 擴充為四大三層材質家族（`stone`／`basalt`／`metal`／`crystal`）：低頻 `roughness` 局部霧面／微反光變化、微凹凸（石板倒角拼縫與微小高低錯落、深谷岩壁水平鑿石層、玄武岩微裂紋、拉絲金屬＋微氧化色差、切面晶體邊緣磨砂）、縫隙與貼地接觸 AO、以及 `length(fwidth(vEnvWorldNormal))` 幾何邊緣磨白與刮痕。
 
 ---
 
