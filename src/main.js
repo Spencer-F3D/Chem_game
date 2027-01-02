@@ -169,7 +169,7 @@ class BondQuestApp {
     ]);
     if (playerGltf?.scene) {
       this.assets.playerGLTF = playerGltf;
-      const nextVisual = this.assets.createGLBPlayerVisual(playerGltf, { modelScale: 1.0 });
+      const nextVisual = this.assets.createGLBPlayerVisual(playerGltf, { modelScale: 1.5 });
       const prevMesh = this.player.setVisual(nextVisual);
       if (prevMesh) this.world.scene.remove(prevMesh);
       this.world.scene.add(this.player.mesh);
@@ -1117,7 +1117,7 @@ class BondQuestApp {
         knockMul: 1.7,
         hitType: 'ult',
       });
-      const pScr = this._projectToScreen(this.player.x, this.player.y + 1.9, this.player.z);
+      const pScr = this._projectToScreen(this.player.x, this.player.y + (this.player.isGLB ? 2.65 : 1.9), this.player.z);
       this.hud.spawnFloatingText(pScr.x, pScr.y, `+${ultCast.heal} HP`, '#22c55e');
     }
 
@@ -1133,7 +1133,7 @@ class BondQuestApp {
         this.audio.hurt();
         this.hud.flashDamage();
         this.cameraRig.addShake(0.35);
-        const scr = this._projectToScreen(this.player.x, this.player.y + 1.8, this.player.z);
+        const scr = this._projectToScreen(this.player.x, this.player.y + (this.player.isGLB ? 2.6 : 1.8), this.player.z);
         this.hud.spawnFloatingText(scr.x, scr.y, `-${strike.damage}`, '#f43f5e');
         if (this.player.hp <= 0) {
           this.state.mode = 'gameover';

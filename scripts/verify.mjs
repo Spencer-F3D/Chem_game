@@ -511,11 +511,11 @@ test('player model asset: player.glb (glTF header), manifest.json, and GLB Playe
   };
   const actions = new Map();
   let lastBodyScale = [1, 1, 1];
-  const mkGlbPlayerVisual = () => ({
+  const mkGlbPlayerVisual = (modelScale = 1.5) => ({
     root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
     bodyGroup: { scale: { set(x, y, z) { lastBodyScale = [x, y, z]; } } },
     model: {},
-    modelScale: 1.0,
+    modelScale,
     mixer: {
       clipAction(clip) {
         if (!actions.has(clip)) actions.set(clip, mkAction());

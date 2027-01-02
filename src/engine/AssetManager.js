@@ -95,8 +95,8 @@ export class AssetManager {
     return { root, bodyGroup, cube, cubeMat, slashMesh, slashMat, isGLB: false };
   }
 
-  // Imported GLB Player (Iron Knight, 1.65m tall, 27-bone rig, 10 animation clips)
-  createGLBPlayerVisual(gltf, { modelScale = 1.0 } = {}) {
+  // Imported GLB Player (Iron Knight, 1.65m base * 1.5 = 2.48m tall, 27-bone rig, 10 animation clips)
+  createGLBPlayerVisual(gltf, { modelScale = 1.5 } = {}) {
     const root = new THREE.Group();
     const bodyGroup = new THREE.Group();
     root.add(bodyGroup);
@@ -171,7 +171,7 @@ export class AssetManager {
     root.add(shadow);
 
     // Subtle melee slash arc VFX aligned to chest-height horizontal swings
-    const slashGeo = new THREE.RingGeometry(0.95, 2.35, 24, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    const slashGeo = new THREE.RingGeometry(0.95 * modelScale, 2.35 * modelScale, 24, 1, -Math.PI * 0.42, Math.PI * 0.84);
     const slashMat = new THREE.MeshBasicMaterial({
       color: 0xbae6fd,
       side: THREE.DoubleSide,
@@ -182,7 +182,7 @@ export class AssetManager {
     const slashMesh = new THREE.Mesh(slashGeo, slashMat);
     slashMesh.rotation.x = -Math.PI / 2;
     slashMesh.rotation.z = -Math.PI / 2;
-    slashMesh.position.y = 1.02;
+    slashMesh.position.y = 1.02 * modelScale;
     root.add(slashMesh);
 
     const mixer = new THREE.AnimationMixer(model);
