@@ -1,10 +1,10 @@
-# 鍵界 Bond Quest V2（`v2.12.1`）
+# 鍵界 Bond Quest V2（`v2.13.0`）
 
-> 3D 化學鍵學習動作冒險遊戲（Vite + Three.js）。已正式匯入 **`world.glb` 立體 8 字多層方格關卡地圖**（源自 `stage-map v016`，含 `94` 組 `COL_*` 碰撞網格、空間雜湊三角網格物理、5 射線防穿模鏡頭、5 處檢查點與下落 `0.60s` 自然重生）與 **`enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪**（源自 `ruin-sentinel-r7k4 v006`，含 18 關節剛體骨架、9 張內嵌 PBR 貼圖與 8 種戰鬥／受擊／死亡動作：`Idle`/`Chase`/`Windup`/`Attack`/`Hurt`/`HurtQ`/`Die`/`DieF`）。主畫面採單一「開始遊戲」按鈕（按下後立即全螢幕與鎖定滑鼠）；每關須**先擊敗本關敵人才能答題，答完問題解除封印牆才能前行**；全部 **6 座琥珀金捷徑門**亦須答對純英文化學題才能通行。
+> 3D 化學鍵學習動作冒險遊戲（Vite + Three.js）。已正式匯入 **`world.glb` 立體 8 字多層方格關卡地圖**（源自 `stage-map v016`，含 `94` 組 `COL_*` 碰撞網格、空間雜湊三角網格物理、5 射線防穿模鏡頭、5 處檢查點與下落 `0.60s` 自然重生）、**`player.glb` 鐵罐頭騎士 Iron Knight 主角**（源自 `iron-knight-k7a4 v009`，高 `1.65 m`、27 骨骼、7 種三層 PBR 材質與 10 組完整戰鬥／移動動作：`Idle`/`Run`/`Jump`/`Dash`/`Hurt`/`Attack1`/`Attack2`/`Attack3`/`SkillQ`/`SkillF`）與 **`enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪**（源自 `ruin-sentinel-r7k4 v006`，含 18 關節剛體骨架、9 張內嵌 PBR 貼圖與 8 種戰鬥／受擊／死亡動作：`Idle`/`Chase`/`Windup`/`Attack`/`Hurt`/`HurtQ`/`Die`/`DieF`）。主畫面採單一「開始遊戲」按鈕（按下後立即全螢幕與鎖定滑鼠）；每關須**先擊敗本關敵人才能答題，答完問題解除封印牆才能前行**；全部 **6 座琥珀金捷徑門**亦須答對純英文化學題才能通行。
 
 - **正式線上網址**：https://Spencer-F3D.github.io/Chem_game/
 - **GitHub Repository**：https://github.com/Spencer-F3D/Chem_game （分支 `main`；舊版 v1 已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag）
-- **目前版本**：**v2.12.1**（以 [`package.json`](package.json) 為準）
+- **目前版本**：**v2.13.0**（以 [`package.json`](package.json) 為準）
 - **關鍵文件**：
   - AI 代理操作守則：[`AGENTS.md`](AGENTS.md)
   - 開發路線圖與現況：[`PLAN.md`](PLAN.md)

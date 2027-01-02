@@ -8,6 +8,7 @@ export class AssetManager {
   constructor() {
     this.loader = new GLTFLoader();
     this.manifest = { player: null, enemy: null, boss: null, world: null };
+    this.playerGLTF = null;
     this.enemyGLTF = null;
   }
 
@@ -91,7 +92,123 @@ export class AssetManager {
     slashMesh.position.y = 0.95;
     root.add(slashMesh);
 
-    return { root, bodyGroup, cube, cubeMat, slashMesh, slashMat };
+    return { root, bodyGroup, cube, cubeMat, slashMesh, slashMat, isGLB: false };
+  }
+
+  // Imported GLB Player (Iron Knight, 1.65m tall, 27-bone rig, 10 animation clips)
+  createGLBPlayerVisual(gltf, { modelScale = 1.0 } = {}) {
+    const root = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const model = SkeletonUtils.clone(gltf.scene);
+    model.scale.setScalar(modelScale);
+    const matMap = new Map();
+    const flashMats = [];
+
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      // Prevent SkillF upward leap or wide swings from being clipped by rest-pose bounds
+      obj.frustumCulled = false;
+
+      if (obj.material) {
+        const srcMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const nextMats = srcMats.map((src) => {
+          let cloned = matMap.get(src);
+          if (!cloned) {
+            cloned = src.clone();
+            if (cloned.isMeshStandardMaterial) {
+              // WorldScene runs without a heavy PMREM envMap; attenuate high metalness
+              // so brushed cold steel & forged blade catch Hemisphere/Directional light brightly
+              if (cloned.metalness > 0.45) {
+                cloned.metalness *= 0.45;
+              }
+              cloned.envMapIntensity = 0.9;
+              flashMats.push({
+                mat: cloned,
+                baseColor: cloned.emissive ? cloned.emissive.getHex() : 0x000000,
+                baseIntensity: cloned.emissiveIntensity ?? 0,
+              });
+            }
+            matMap.set(src, cloned);
+          }
+          return cloned;
+        });
+        obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+      }
+    });
+
+    bodyGroup.add(model);
+
+    // Soft radial contact shadow under the knight's boots
+    let shadowTex = null;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+      g.addColorStop(0, 'rgba(2, 6, 23, 0.56)');
+      g.addColorStop(0.45, 'rgba(2, 6, 23, 0.26)');
+      g.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      shadowTex = new THREE.CanvasTexture(c);
+    }
+
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: shadowTex ? 0xffffff : 0x020617,
+      map: shadowTex,
+      transparent: true,
+      opacity: shadowTex ? 0.82 : 0.36,
+      depthWrite: false,
+    });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.55 * modelScale, 1.55 * modelScale), shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.02;
+    root.add(shadow);
+
+    // Subtle melee slash arc VFX aligned to chest-height horizontal swings
+    const slashGeo = new THREE.RingGeometry(0.95, 2.35, 24, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    const slashMat = new THREE.MeshBasicMaterial({
+      color: 0xbae6fd,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const slashMesh = new THREE.Mesh(slashGeo, slashMat);
+    slashMesh.rotation.x = -Math.PI / 2;
+    slashMesh.rotation.z = -Math.PI / 2;
+    slashMesh.position.y = 1.02;
+    root.add(slashMesh);
+
+    const mixer = new THREE.AnimationMixer(model);
+    const clips = {};
+    (gltf.animations || []).forEach((c) => {
+      clips[c.name] = c;
+    });
+
+    return {
+      root,
+      bodyGroup,
+      model,
+      modelScale,
+      mixer,
+      clips,
+      flashMats,
+      clonedMaterials: [...matMap.values()],
+      shadow,
+      shadowMat,
+      shadowTex,
+      cube: null,
+      cubeMat: null,
+      slashMesh,
+      slashMat,
+      isGLB: true,
+    };
   }
 
   // Whitebox Enemy: Red Cylinder (+ optional Boss crown)

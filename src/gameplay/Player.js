@@ -2,11 +2,97 @@ import { COMBAT, PHYSICS } from '../config/constants.js';
 import { resolveActorVsMesh, resolveActorVsSealWalls } from '../engine/CollisionGrid.js';
 import { clampToArena, resolveActorVsBoxes } from '../engine/Physics.js';
 
+const LOOP_ANIMS = new Set(['Idle', 'Run']);
+
 export class Player {
   constructor(visual) {
     this.visual = visual;
     this.mesh = visual.root;
+    this.isGLB = !!visual?.isGLB && !!visual?.mixer && !!visual?.clips;
+    this.activeAction = null;
+    this.activeAnim = '';
     this.reset({ x: 0, y: 0, z: 6 });
+  }
+
+  setVisual(visual) {
+    const prevMesh = this.mesh;
+    if (this.visual?.mixer) {
+      this.visual.mixer.stopAllAction();
+      if (this.visual.model) this.visual.mixer.uncacheRoot(this.visual.model);
+    }
+    this.visual = visual;
+    this.mesh = visual.root;
+    this.isGLB = !!visual?.isGLB && !!visual?.mixer && !!visual?.clips;
+    this.activeAction = null;
+    this.activeAnim = '';
+    if (this.isGLB) {
+      this._playAnim('Idle', { fade: 0, speed: 1.0, restart: true });
+    }
+    this.syncMesh();
+    return prevMesh;
+  }
+
+  _playAnim(name, { fade = 0.12, speed = 1.0, restart = false, forceOnce = false } = {}) {
+    if (!this.isGLB) return;
+    const clip = this.visual.clips[name];
+    if (!clip) return;
+
+    const sameClip = this.activeAnim === name && this.activeAction;
+    if (sameClip && !restart) {
+      this.activeAction.setEffectiveTimeScale(speed);
+      return;
+    }
+
+    const next = this.visual.mixer.clipAction(clip);
+    const shouldLoop = !forceOnce && LOOP_ANIMS.has(name);
+    next.setLoop(shouldLoop ? 2201 : 2200, shouldLoop ? Infinity : 1); // LoopRepeat = 2201, LoopOnce = 2200
+    next.clampWhenFinished = !shouldLoop;
+    next.setEffectiveTimeScale(speed);
+    next.setEffectiveWeight(1.0);
+    next.enabled = true;
+    next.reset();
+
+    if (this.activeAction && this.activeAction !== next) {
+      if (fade > 0) {
+        this.activeAction.crossFadeTo(next, fade, false);
+      } else {
+        this.activeAction.stop();
+      }
+    } else if (sameClip && restart) {
+      this.activeAction.stop();
+    }
+
+    next.play();
+    this.activeAction = next;
+    this.activeAnim = name;
+  }
+
+  _setEmissiveTint(hex, intensity) {
+    if (this.isGLB) {
+      const list = this.visual.flashMats || [];
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (!entry.mat?.emissive) continue;
+        if (intensity > 0) {
+          entry.mat.emissive.setHex(hex);
+          entry.mat.emissiveIntensity = intensity;
+        } else {
+          entry.mat.emissive.setHex(entry.baseColor);
+          entry.mat.emissiveIntensity = entry.baseIntensity;
+        }
+      }
+      return;
+    }
+    if (this.visual?.cubeMat?.emissive) {
+      this.visual.cubeMat.emissive.setHex(hex);
+      this.visual.cubeMat.emissiveIntensity = intensity;
+    }
+  }
+
+  updateIdleVisual(dt) {
+    if (!this.isGLB) return;
+    this._playAnim('Idle', { fade: 0.14, speed: 1.0 });
+    this.visual.mixer.update(dt);
   }
 
   reset(spawn = { x: 0, y: 0, z: 6 }, rotY = Math.PI) {
@@ -25,6 +111,7 @@ export class Player {
     this.hp = COMBAT.playerMaxHp;
     this.maxHp = COMBAT.playerMaxHp;
     this.hurtIframes = 0;
+    this.hurtAnimTimer = 0;
 
     this.dashTimer = 0;
     this.dashIframes = 0;
@@ -35,15 +122,23 @@ export class Player {
     this.ultIframes = 0;
     this.skillCooldown = 0;
     this.ultEnergy = 0;
+    this.skillAnimName = '';
+    this.skillAnimTimer = 0;
 
     this.comboIndex = 0;
     this.comboResetTimer = 0;
     this.attackTimer = 0;
     this.attackDidHit = false;
     this.attackQueued = false;
+    this.attackFollowThroughTimer = 0;
 
     this.scaleY = 1;
     this.scaleXZ = 1;
+    if (this.visual?.slashMat) this.visual.slashMat.opacity = 0;
+    this._setEmissiveTint(0x000000, 0);
+    if (this.isGLB) {
+      this._playAnim('Idle', { fade: 0, speed: 1.0, restart: true });
+    }
     this.syncMesh();
   }
 
@@ -59,19 +154,31 @@ export class Player {
     if (this.isInvulnerable() || this.hp <= 0) return false;
     this.hp = Math.max(0, this.hp - amount);
     this.hurtIframes = COMBAT.playerHurtIframes;
+    this.hurtAnimTimer = 0.36;
     this.vx += knockX * 6;
     this.vz += knockZ * 6;
     this.scaleY = 0.78;
     this.scaleXZ = 1.18;
+    if (this.isGLB && this.attackTimer <= 0 && this.skillAnimTimer <= 0 && this.dashTimer <= 0) {
+      this._playAnim('Hurt', { fade: 0.05, speed: 1.25, restart: true, forceOnce: true });
+    }
     return true;
   }
 
   update(dt, input, cameraYaw, colliders, audio, collisionGrid = null, sealWalls = null) {
     if (this.hurtIframes > 0) this.hurtIframes = Math.max(0, this.hurtIframes - dt);
+    if (this.hurtAnimTimer > 0) this.hurtAnimTimer = Math.max(0, this.hurtAnimTimer - dt);
     if (this.dashIframes > 0) this.dashIframes = Math.max(0, this.dashIframes - dt);
     if (this.ultIframes > 0) this.ultIframes = Math.max(0, this.ultIframes - dt);
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     if (this.skillCooldown > 0) this.skillCooldown = Math.max(0, this.skillCooldown - dt);
+    if (this.skillAnimTimer > 0) {
+      this.skillAnimTimer = Math.max(0, this.skillAnimTimer - dt);
+      if (this.skillAnimTimer <= 0) this.skillAnimName = '';
+    }
+    if (this.attackFollowThroughTimer > 0) {
+      this.attackFollowThroughTimer = Math.max(0, this.attackFollowThroughTimer - dt);
+    }
     if (this.comboResetTimer > 0) {
       this.comboResetTimer -= dt;
       if (this.comboResetTimer <= 0) this.comboIndex = 0;
@@ -137,6 +244,12 @@ export class Player {
       this.rotY = Math.atan2(this.dashDirX, this.dashDirZ);
       this.scaleY = 0.85;
       this.scaleXZ = 1.12;
+      this.skillAnimTimer = 0;
+      this.skillAnimName = '';
+      this.attackFollowThroughTimer = 0;
+      if (this.isGLB) {
+        this._playAnim('Dash', { fade: 0.05, speed: 2.2, restart: true, forceOnce: true });
+      }
       audio?.dash();
     }
 
@@ -173,6 +286,7 @@ export class Player {
     }
 
     // Jump execution
+    let justJumped = false;
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.vy = PHYSICS.jumpSpeed;
       this.grounded = false;
@@ -180,6 +294,10 @@ export class Player {
       this.jumpBufferTimer = 0;
       this.scaleY = 1.24;
       this.scaleXZ = 0.86;
+      justJumped = true;
+      if (this.isGLB && this.attackTimer <= 0 && this.skillAnimTimer <= 0 && this.dashTimer <= 0) {
+        this._playAnim('Jump', { fade: 0.06, speed: 1.05, restart: true, forceOnce: true });
+      }
       audio?.jump();
     }
 
@@ -257,11 +375,14 @@ export class Player {
       this.attackTimer -= dt;
       if (this.attackTimer <= 0) {
         this.visual.slashMat.opacity = 0;
+        const finishedStep = this.comboIndex;
         this.comboIndex = (this.comboIndex + 1) % 3;
         this.comboResetTimer = COMBAT.comboWindow;
         if (this.attackQueued) {
           this.attackQueued = false;
           this._startAttack(audio);
+        } else if (finishedStep === 2 && this.isGLB) {
+          this.attackFollowThroughTimer = 0.14;
         }
       }
     }
@@ -273,6 +394,12 @@ export class Player {
       this.addEnergy(COMBAT.skillEnergyGain);
       this.scaleY = 0.78;
       this.scaleXZ = 1.25;
+      this.attackFollowThroughTimer = 0;
+      this.skillAnimName = 'SkillQ';
+      this.skillAnimTimer = 0.62;
+      if (this.isGLB) {
+        this._playAnim('SkillQ', { fade: 0.06, speed: 1.48, restart: true, forceOnce: true });
+      }
       audio?.skill();
       skillCast = {
         damage: COMBAT.skillDamage,
@@ -289,6 +416,12 @@ export class Player {
       this.hp = Math.min(this.maxHp, this.hp + COMBAT.ultHeal);
       this.scaleY = 1.35;
       this.scaleXZ = 0.85;
+      this.attackFollowThroughTimer = 0;
+      this.skillAnimName = 'SkillF';
+      this.skillAnimTimer = 0.96;
+      if (this.isGLB) {
+        this._playAnim('SkillF', { fade: 0.06, speed: 1.42, restart: true, forceOnce: true });
+      }
       audio?.ultimate();
       ultCast = {
         damage: COMBAT.ultDamage,
@@ -298,23 +431,48 @@ export class Player {
       };
     }
 
-    // Squash & stretch recovery
+    // Squash & stretch recovery (whitebox only; GLB uses skeletal animations)
     this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 14);
     this.scaleXZ += (1 - this.scaleXZ) * Math.min(1, dt * 14);
 
+    // Drive GLB 10-clip animation state machine
+    if (this.isGLB) {
+      const horizSpeed = Math.hypot(this.vx, this.vz);
+      if (this.skillAnimTimer > 0 && this.skillAnimName) {
+        const spd = this.skillAnimName === 'SkillF' ? 1.42 : 1.48;
+        this._playAnim(this.skillAnimName, { fade: 0.06, speed: spd, forceOnce: true });
+      } else if (this.attackTimer > 0) {
+        const atkName = `Attack${this.comboIndex + 1}`;
+        const atkSpeed = this.comboIndex === 2 ? 2.2 : 1.75;
+        this._playAnim(atkName, { fade: 0.04, speed: atkSpeed, forceOnce: true });
+      } else if (this.dashTimer > 0) {
+        this._playAnim('Dash', { fade: 0.05, speed: 2.2, forceOnce: true });
+      } else if (this.hurtAnimTimer > 0) {
+        this._playAnim('Hurt', { fade: 0.05, speed: 1.25, forceOnce: true });
+      } else if (this.attackFollowThroughTimer > 0 && len < 0.05 && this.grounded) {
+        this._playAnim('Attack3', { fade: 0.04, speed: 2.2, forceOnce: true });
+      } else if (!this.grounded) {
+        if (!justJumped) {
+          this._playAnim('Jump', { fade: 0.08, speed: 1.05, forceOnce: true });
+        }
+      } else if (horizSpeed > 0.45) {
+        const runSpeed = Math.max(0.75, Math.min(1.25, horizSpeed / PHYSICS.moveSpeed));
+        this._playAnim('Run', { fade: 0.1, speed: runSpeed });
+      } else {
+        this._playAnim('Idle', { fade: 0.14, speed: 1.0 });
+      }
+      this.visual.mixer.update(dt);
+    }
+
     // Visual flash on i-frames / dash / ultimate
     if (this.ultIframes > 0) {
-      this.visual.cubeMat.emissive.setHex(0xfbbf24);
-      this.visual.cubeMat.emissiveIntensity = 0.9;
+      this._setEmissiveTint(0xfbbf24, this.isGLB ? 0.36 : 0.9);
     } else if (this.dashTimer > 0) {
-      this.visual.cubeMat.emissive.setHex(0x0284c7);
-      this.visual.cubeMat.emissiveIntensity = 0.8;
+      this._setEmissiveTint(0x0284c7, this.isGLB ? 0.32 : 0.8);
     } else if (this.hurtIframes > 0 && Math.floor(this.hurtIframes * 20) % 2 === 0) {
-      this.visual.cubeMat.emissive.setHex(0xf43f5e);
-      this.visual.cubeMat.emissiveIntensity = 0.7;
+      this._setEmissiveTint(0xf43f5e, this.isGLB ? 0.42 : 0.7);
     } else {
-      this.visual.cubeMat.emissive.setHex(0x000000);
-      this.visual.cubeMat.emissiveIntensity = 0;
+      this._setEmissiveTint(0x000000, 0);
     }
 
     this.syncMesh();
@@ -324,17 +482,29 @@ export class Player {
   _startAttack(audio) {
     this.attackTimer = COMBAT.attackWindup + COMBAT.attackActive + COMBAT.attackRecovery;
     this.attackDidHit = false;
+    this.skillAnimTimer = 0;
+    this.skillAnimName = '';
+    this.attackFollowThroughTimer = 0;
     // Small forward lunge
     this.vx += Math.sin(this.rotY) * 4.5;
     this.vz += Math.cos(this.rotY) * 4.5;
     this.scaleY = 0.9;
     this.scaleXZ = 1.1;
+    if (this.isGLB) {
+      const atkName = `Attack${this.comboIndex + 1}`;
+      const atkSpeed = this.comboIndex === 2 ? 2.2 : 1.75;
+      this._playAnim(atkName, { fade: 0.04, speed: atkSpeed, restart: true, forceOnce: true });
+    }
     audio?.slash(this.comboIndex);
   }
 
   syncMesh() {
     this.mesh.position.set(this.x, this.y, this.z);
     this.mesh.rotation.y = this.rotY;
-    this.visual.bodyGroup.scale.set(this.scaleXZ, this.scaleY, this.scaleXZ);
+    if (this.isGLB) {
+      this.visual.bodyGroup.scale.set(1, 1, 1);
+    } else if (this.visual?.bodyGroup) {
+      this.visual.bodyGroup.scale.set(this.scaleXZ, this.scaleY, this.scaleXZ);
+    }
   }
 }

@@ -87,6 +87,8 @@ class BondQuestApp {
     window.__bqV2 = {
       state: this.state,
       player: this.player,
+      playerModelLoaded: () => Boolean(this.assets.playerGLTF),
+      playerAnim: () => this.player.activeAnim || '',
       enemies: () => this.enemies,
       enemyModelLoaded: () => Boolean(this.assets.enemyGLTF),
       sealWalls: () => this.sealWalls.map((s) => ({ id: s.id, active: s.active, kind: s.kind })),
@@ -160,10 +162,18 @@ class BondQuestApp {
 
   async _initWorldMap() {
     await this.assets.loadManifest();
-    const [worldGltf, enemyGltf] = await Promise.all([
+    const [worldGltf, enemyGltf, playerGltf] = await Promise.all([
       this.assets.manifest?.world ? this.assets.loadOptionalGLB(this.assets.manifest.world) : Promise.resolve(null),
       this.assets.manifest?.enemy ? this.assets.loadOptionalGLB(this.assets.manifest.enemy) : Promise.resolve(null),
+      this.assets.manifest?.player ? this.assets.loadOptionalGLB(this.assets.manifest.player) : Promise.resolve(null),
     ]);
+    if (playerGltf?.scene) {
+      this.assets.playerGLTF = playerGltf;
+      const nextVisual = this.assets.createGLBPlayerVisual(playerGltf, { modelScale: 1.0 });
+      const prevMesh = this.player.setVisual(nextVisual);
+      if (prevMesh) this.world.scene.remove(prevMesh);
+      this.world.scene.add(this.player.mesh);
+    }
     if (enemyGltf?.scene) {
       this.assets.enemyGLTF = enemyGltf;
     }
@@ -901,6 +911,7 @@ class BondQuestApp {
 
     if (this.state.mode === 'title') {
       this.cameraRig.updateTitleOrbit(rawDt);
+      this.player.updateIdleVisual(rawDt);
       this.world.setPlayerAtmosphere(this.player.x, this.player.y, this.player.z, -1, false, rawDt);
       this.world.updateFX(rawDt);
       this.world.render();

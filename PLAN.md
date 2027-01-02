@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.12.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.13.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -68,12 +68,17 @@
   - `AssetManager.createGLBEnemyVisual()` 預設 `modelScale = 1.45`（高 **`2.54 m`**，達主角 `1.65 m` 之 **`1.54×`**；碰撞半徑 `0.78 m`、`strikeDist = 2.35 m`）；採 `SkeletonUtils.clone` 複製骨架並依實例獨立複製非發光材質（保留 `Mat_CrimsonCore` 紅光並支援獨立受擊閃白），關閉蒙皮 `frustumCulled` 避免 `DieF` 擊飛消失。
   - `Enemy.js` 實作完整 8 動作狀態機（`Idle`、`Chase`、`Windup`、`Attack` `t ≈ 0.15s` 命中、`Hurt` 退 1 步、`HurtQ` Q 技退 3 步、`Die` 一般死亡、`DieF` F 技擊飛死亡），`Root` 位移提交與接觸陰影皆依 `modelScale` 精準等比換算（避免重複物理擊退與瞬移回彈），以及 `updateDeath(dt)` 倒地播放完後自動隱藏。
 
+- **Phase 2B.2（`v2.13.0`）— 正式主角模型掛載與 10 動作狀態機（`player.glb` 鐵罐頭騎士 Iron Knight）**
+  - 由 `3D模型/角色/20270102-iron-knight-k7a4/deliverables/iron-knight.glb`（`v009`，`5,656,068 bytes`，16,272 tris，27 骨骼，7 種三層 PBR 材質與 19 張內嵌貼圖，高 `1.65 m`、半徑 `≤ 0.493 m`）複製為 `public/assets/models/player.glb` 並更新 `manifest.json`。
+  - `AssetManager.createGLBPlayerVisual()` 以 `modelScale = 1.0` 1:1 對齊 `PHYSICS.playerHeight = 1.65`，採 `SkeletonUtils.clone`、獨立材質複製（支援衝刺／受擊／大招柔和光暈）、關閉蒙皮 `frustumCulled` 避免 `SkillF` 上挑裁剪，並配置徑向柔化接觸陰影與胸前揮劍光弧 VFX。
+  - `Player.js` 實作 `setVisual()` 非同步無縫替換、10 動作 `AnimationMixer` 狀態機（`Idle`/`Run`/`Jump`/`Dash`/`Hurt`/`Attack1`/`Attack2`/`Attack3`/`SkillQ`/`SkillF`），GLB 模式停用白盒果凍縮放，且標題畫面持續驅動 `Idle` 待機呼吸動作。
+
 ---
 
 ## 後續規劃（待使用者指定順序）
 
 1. **Phase 2B — 其餘 3D 角色與建築資產掛載（`.glb`）**
-   - 小怪 `enemy.glb` 已完成掛載；後續依 [`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md) 將使用者驗收後的 `player.glb`、`boss.glb`、NPC、房子逐一複製至 `public/assets/models/`，並接上 `AnimationMixer` 動作切換。
+   - 主角 `player.glb` 與小怪 `enemy.glb` 已完成掛載；後續依 [`docs/Asset-Pipeline.md`](docs/Asset-Pipeline.md) 將使用者驗收後的 `boss.glb`、NPC、房子逐一複製至 `public/assets/models/`，並接上 `AnimationMixer` 動作切換。
 2. **Phase 3 — 大世界自由探索玩法深化**
    - 開放世界區域分區（離子平原／共價森林／金屬山脈／晶體洞窟）、自由選擇挑戰 NPC 問答或討伐野外怪物。
    - 打敗 Boss 後解鎖專屬寶箱（需答對化學題／點叉圖才可開啟獲得獎勵）。

@@ -475,7 +475,144 @@ test('enemy model asset: enemy.glb (glTF header), manifest.json, and GLB Enemy a
   assert.equal(e.state, 'dead');
 });
 
-// 13. Version sync check
+// 13. Imported player.glb & 10-clip animation state machine checks
+test('player model asset: player.glb (glTF header), manifest.json, and GLB Player 10-clip animation lifecycle', () => {
+  const playerPath = path.join(ROOT, 'site', 'assets', 'models', 'player.glb');
+  assert.ok(existsSync(playerPath), 'site/assets/models/player.glb missing');
+  const buf = readFileSync(playerPath);
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'glTF', 'player.glb must start with glTF magic header');
+  assert.ok(buf.length > 1000000, 'player.glb unexpectedly small');
+
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'site', 'assets', 'models', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.player, './assets/models/player.glb');
+
+  const mkAction = () => ({
+    setLoop() {},
+    setEffectiveTimeScale() {},
+    setEffectiveWeight() {},
+    reset() {},
+    play() {},
+    stop() {},
+    crossFadeTo() {},
+    clampWhenFinished: false,
+    enabled: false,
+  });
+  const clipNames = {
+    Idle: { duration: 2.6 },
+    Run: { duration: 0.68 },
+    Jump: { duration: 0.82 },
+    Dash: { duration: 0.46 },
+    Hurt: { duration: 0.46 },
+    Attack1: { duration: 0.64 },
+    Attack2: { duration: 0.64 },
+    Attack3: { duration: 1.1 },
+    SkillQ: { duration: 0.92 },
+    SkillF: { duration: 1.36 },
+  };
+  const actions = new Map();
+  let lastBodyScale = [1, 1, 1];
+  const mkGlbPlayerVisual = () => ({
+    root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
+    bodyGroup: { scale: { set(x, y, z) { lastBodyScale = [x, y, z]; } } },
+    model: {},
+    modelScale: 1.0,
+    mixer: {
+      clipAction(clip) {
+        if (!actions.has(clip)) actions.set(clip, mkAction());
+        return actions.get(clip);
+      },
+      update() {},
+      stopAllAction() {},
+      uncacheRoot() {},
+    },
+    clips: clipNames,
+    flashMats: [],
+    slashMat: { opacity: 0 },
+    slashMesh: { rotation: { z: 0 } },
+    isGLB: true,
+  });
+
+  const p = new Player(mkGlbPlayerVisual());
+  assert.equal(p.isGLB, true);
+  assert.equal(p.activeAnim, 'Idle');
+  assert.deepEqual(lastBodyScale, [1, 1, 1], 'GLB player must not apply whitebox squash-stretch scale');
+
+  const pressed = new Set();
+  let attackPressed = false;
+  let moveVec = { x: 0, z: 0, len: 0 };
+  const mockInput = {
+    isDown: () => false,
+    getMoveVector: () => moveVec,
+    consumePress: (code) => pressed.delete(code),
+    consumeAttack: () => {
+      const v = attackPressed;
+      attackPressed = false;
+      return v;
+    },
+  };
+
+  // Run
+  moveVec = { x: 0, z: -1, len: 1 };
+  p.update(0.1, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Run');
+  moveVec = { x: 0, z: 0, len: 0 };
+
+  // Jump
+  pressed.add('Space');
+  p.update(0.05, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Jump');
+  assert.deepEqual(lastBodyScale, [1, 1, 1], 'GLB player jump must keep rigid armor scale 1,1,1');
+
+  // Land back to Idle
+  p.y = 0;
+  p.vy = 0;
+  p.vx = 0;
+  p.vz = 0;
+  p.grounded = true;
+  p.update(0.05, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Idle');
+
+  // 3-hit Attack1 -> Attack2 -> Attack3
+  attackPressed = true;
+  p.update(0.02, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Attack1');
+  p.update(0.4, mockInput, 0, [], null);
+  attackPressed = true;
+  p.update(0.02, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Attack2');
+  p.update(0.4, mockInput, 0, [], null);
+  attackPressed = true;
+  p.update(0.02, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Attack3');
+  p.update(0.6, mockInput, 0, [], null);
+
+  // Dash
+  pressed.add('ShiftLeft');
+  p.update(0.02, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'Dash');
+  p.update(0.25, mockInput, 0, [], null);
+
+  // SkillQ
+  pressed.add('KeyQ');
+  p.update(0.02, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'SkillQ');
+
+  // SkillF
+  p.ultEnergy = COMBAT.ultMaxEnergy;
+  pressed.add('KeyF');
+  p.update(0.02, mockInput, 0, [], null);
+  assert.equal(p.activeAnim, 'SkillF');
+  p.update(1.1, mockInput, 0, [], null);
+
+  // Hurt
+  p.ultIframes = 0;
+  p.dashIframes = 0;
+  p.hurtIframes = 0;
+  assert.equal(p.takeDamage(10, 0, 1), true);
+  assert.equal(p.activeAnim, 'Hurt');
+});
+
+// 14. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));

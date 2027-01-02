@@ -1,5 +1,5 @@
 {
-  "player": null,
+  "player": "./assets/models/player.glb",
   "enemy": "./assets/models/enemy.glb",
   "boss": null,
   "world": "./assets/models/world.glb"

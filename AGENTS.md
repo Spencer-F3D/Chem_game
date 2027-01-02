@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.12.1**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖與 `public/assets/models/enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪〔18 關節剛體骨架、`SkeletonUtils.clone` 實例複製、8 動作 `AnimationMixer` 狀態機〕、`EnvironmentArt.js` 邊緣倒角與三層程序化材質（石材／玄武岩／拉絲金屬／切面晶體）、不規則雕鑿巨石障礙物與 3 秒進平台散霧效果、`CollisionGrid` 掃掠防穿牆物理、無縫護邊缺口銜接、5 道主路封印牆（含 `CP3` 第 3 關前哨與隱形物理側翼）、6 座內嵌流動光幕之答題金色捷徑門、手機觸控與跨平台強制全螢幕＋橫屏鎖定）。
+> 本專案現行版本：**v2.13.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`public/assets/models/player.glb` 鐵罐頭騎士 Iron Knight 主角〔27 骨骼、`SkeletonUtils.clone` 實例複製、10 動作 `AnimationMixer` 狀態機〕與 `public/assets/models/enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪〔18 關節剛體骨架、`SkeletonUtils.clone` 實例複製、8 動作 `AnimationMixer` 狀態機〕、`EnvironmentArt.js` 邊緣倒角與三層程序化材質（石材／玄武岩／拉絲金屬／切面晶體）、不規則雕鑿巨石障礙物與 3 秒進平台散霧效果、`CollisionGrid` 掃掠防穿牆物理、無縫護邊缺口銜接、5 道主路封印牆（含 `CP3` 第 3 關前哨與隱形物理側翼）、6 座內嵌流動光幕之答題金色捷徑門、手機觸控與跨平台強制全螢幕＋橫屏鎖定）。
 > 舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 > 本文件為專案主操作手冊；若任務涉及 `3D模型/` 子工作區，須一併遵守 [`3D模型/AGENTS.md`](3D模型/AGENTS.md)。
 
@@ -42,7 +42,7 @@
 | 跨裝置 UI 與樣式 | `src/ui/HudUI.js`, `OverlayUI.js`, `QuizModal.js`, `DotCrossModal.js`, `TouchControlsUI.js`, `src/styles/main.css` | HUD（含池化敵人血條）、技能欄、手機多點觸控虛擬搖桿與動作鈕、主畫面／暫停／結算、純英文化學彈窗與直橫屏 RWD |
 | 主迴圈整合 | `src/main.js` | 場景、物理、戰鬥、互動、UI 整合與 `window.__bqV2` QA hook |
 | 建置與守門 | `scripts/postbuild.mjs`, `scripts/verify.mjs` | 寫入 `site/version.json` 與 `.nojekyll`；全部自動化驗證 |
-| 3D 匯入資產 | `public/assets/models/manifest.json`, `public/assets/models/world.glb`, `public/assets/models/enemy.glb` | 已掛載 `world.glb` 地圖與 `enemy.glb` 小怪（`player` / `boss` 仍為 `null` 白盒） |
+| 3D 匯入資產 | `public/assets/models/manifest.json`, `public/assets/models/world.glb`, `public/assets/models/player.glb`, `public/assets/models/enemy.glb` | 已掛載 `world.glb` 地圖、`player.glb` 主角與 `enemy.glb` 小怪（`boss` 仍為 `null` 白盒） |
 | 說明與指引 | `README.md`, `PLAN.md`, `docs/Asset-Pipeline.md`, `docs/New-Chat-Prompt.md`, `docs/BondRealm_Game_Requirements.md` | 人類導覽、路線圖、3D 規格、通用開新對話提示詞、專題需求 |
 
 ---
