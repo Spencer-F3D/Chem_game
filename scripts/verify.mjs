@@ -15,7 +15,7 @@ import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
 import { Enemy } from '../src/gameplay/Enemy.js';
 import { Player } from '../src/gameplay/Player.js';
 import { QuizSession, buildQuizSteps } from '../src/gameplay/QuizEngine.js';
-import { TutorialGuide, computeRelativeCompass } from '../src/gameplay/TutorialGuide.js';
+import { TUTORIAL_GATES, TutorialGuide, computeRelativeCompass } from '../src/gameplay/TutorialGuide.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -593,6 +593,31 @@ test('TutorialGuide: 5-phase progression, action checklist, solo outpost/boss ha
   assert.equal(snapSummit.targetLabelKey, 'tutTargetSummitGate', 'after chest-3, compass must point to Summit Gate');
   assert.ok(snapSummit.compass && snapSummit.compass.dist > 10, 'summit gate compass should show distance');
   assert.ok(snapSummit.steps.some((s) => s.id === 'summit_gate' && !s.done), 'summit_gate step must remain pending until reached');
+
+  // Forced freeze-frame spotlight gate checks (PC key whitelist + mobile touch target DOM + solo never freezes)
+  assert.ok(html.includes('id="tutorialSpotlight"'), 'index.html missing #tutorialSpotlight');
+  assert.ok(html.includes('id="tutGateCard"'), 'index.html missing #tutGateCard');
+  for (const gate of Object.values(TUTORIAL_GATES)) {
+    assert.ok(gate.allowedCodes.length >= 1 && gate.allowedCodes.length <= 2, `${gate.id} should restrict to 1-2 keys`);
+    assert.ok(html.includes(`id="${gate.touchTargetId}"`), `touch target #${gate.touchTargetId} missing in index.html`);
+  }
+
+  const g2 = new TutorialGuide();
+  g2.notifyStart();
+  assert.equal(g2.isFrozen(), true, 'start should freeze on move gate');
+  assert.equal(g2.activeGate.id, 'move');
+  assert.equal(g2.matchesGateKey('KeyW'), true);
+  assert.equal(g2.matchesGateKey('ArrowUp'), true);
+  assert.equal(g2.matchesGateKey('KeyS'), false, 'non-target keys must be rejected');
+  assert.equal(g2.matchesGateKey('Space'), false, 'Space must be rejected during move gate');
+  g2.completeActiveGate();
+  assert.equal(g2.isFrozen(), false);
+
+  // Solo phases (CP3 & CP4) must never trigger freeze-frame gates
+  g2.notifyCheckpoint('stage3');
+  assert.equal(g2.triggerGate('attack', { ignoreCooldown: true }), false, 'CP3 solo trial must never freeze');
+  g2.notifyCheckpoint('stage4');
+  assert.equal(g2.triggerGate('ult', { ignoreCooldown: true }), false, 'CP4 boss sanctum must never freeze');
 });
 
 // 14. Imported player.glb & 10-clip animation state machine checks

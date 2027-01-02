@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.14.1';
+export const APP_VERSION = '2.15.0';
 
 export const PHYSICS = {
   gravity: -32,

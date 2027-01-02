@@ -61,12 +61,20 @@ export class HudUI {
       tutCompassDist: document.getElementById('tutCompassDist'),
       btnTutToggle: document.getElementById('btnTutToggle'),
       coachTip: document.getElementById('coachTip'),
+      tutSpotlight: document.getElementById('tutorialSpotlight'),
+      tutGateBadge: document.getElementById('tutGateBadge'),
+      tutGateTitle: document.getElementById('tutGateTitle'),
+      tutGateDesc: document.getElementById('tutGateDesc'),
+      tutGateKeyBadge: document.getElementById('tutGateKeyBadge'),
+      tutGateLockHint: document.getElementById('tutGateLockHint'),
     };
     this.bannerTimer = 0;
     this._enemyBarPool = [];
     this._touchMode = false;
     this._lastTutSig = '';
     this._lastCoachId = '';
+    this._highlightedEl = null;
+    this._lastGateSig = '';
   }
 
   setTouchMode(isTouch) {
@@ -165,13 +173,66 @@ export class HudUI {
     return t(lang, baseKey);
   }
 
+  clearSpotlightHighlight() {
+    if (this._highlightedEl) {
+      this._highlightedEl.classList.remove('tut-spotlight-target');
+      this._highlightedEl = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('tut-frozen');
+    }
+    if (this.el.tutSpotlight) {
+      this.el.tutSpotlight.classList.add('hidden');
+    }
+    this._lastGateSig = '';
+  }
+
+  updateSpotlightGate(gate, lang) {
+    if (!this.el.tutSpotlight) return;
+    if (!gate) {
+      if (this._lastGateSig !== '') this.clearSpotlightHighlight();
+      return;
+    }
+
+    const targetId = this._touchMode ? gate.touchTargetId : gate.pcHighlightId;
+    const sig = `${lang}|${this._touchMode ? 1 : 0}|${gate.id}|${targetId || ''}`;
+    if (sig === this._lastGateSig) return;
+    this._lastGateSig = sig;
+
+    if (typeof document !== 'undefined') {
+      document.body.classList.add('tut-frozen');
+    }
+    this.el.tutSpotlight.classList.remove('hidden');
+    this.el.tutGateBadge.textContent = t(lang, 'gateBadge');
+    this.el.tutGateTitle.textContent = t(lang, gate.titleKey);
+    this.el.tutGateDesc.textContent = this._resolveKey(lang, gate.descKey);
+    this.el.tutGateKeyBadge.textContent = this._touchMode
+      ? t(lang, gate.touchBadgeKey)
+      : (lang === 'zh' ? gate.keyBadgeZh : gate.keyBadgeEn);
+    this.el.tutGateLockHint.textContent = this._resolveKey(lang, 'gateLockHint');
+
+    if (this._highlightedEl) {
+      this._highlightedEl.classList.remove('tut-spotlight-target');
+      this._highlightedEl = null;
+    }
+    if (targetId && typeof document !== 'undefined') {
+      const targetEl = document.getElementById(targetId);
+      if (targetEl) {
+        targetEl.classList.add('tut-spotlight-target');
+        this._highlightedEl = targetEl;
+      }
+    }
+  }
+
   updateTutorial(snapshot, lang) {
     if (!this.el.tutorialCard) return;
     if (!snapshot) {
       this.el.tutorialCard.classList.add('hidden');
       if (this.el.coachTip) this.el.coachTip.classList.add('hidden');
+      this.updateSpotlightGate(null, lang);
       return;
     }
+    this.updateSpotlightGate(snapshot.activeGate || null, lang);
 
     this.el.tutorialCard.classList.remove('hidden');
     this.el.tutorialCard.classList.toggle('is-solo', !!snapshot.isSolo);

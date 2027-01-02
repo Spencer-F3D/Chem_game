@@ -83,6 +83,7 @@ class BondQuestApp {
     this._prevGrounded = true;
     this._prevDashCooldown = 0;
     this._ultWasReady = false;
+    this._wasTutFrozen = false;
 
     this._bindUI();
     this._syncTouchMode();
@@ -300,10 +301,48 @@ class BondQuestApp {
         e.preventDefault();
         e.stopPropagation();
         if (this.state.mode === 'playing' && this.currentNearest) {
+          if (!this.state.isSandbox && this.tutorial.isFrozen() && this.tutorial.activeGate?.actionType === 'interact') {
+            this._completeSpotlightGate();
+          }
           this._handleInteract(this.currentNearest);
         }
       });
     }
+
+    // Spotlight curtain click handler: blocks all clicks except LMB during the 'attack' gate on desktop
+    const spotlightEl = document.getElementById('tutorialSpotlight');
+    if (spotlightEl) {
+      spotlightEl.addEventListener('pointerdown', (e) => {
+        if (this.state.mode !== 'playing' || this.state.isSandbox || !this.tutorial.isFrozen()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!this.input.isTouchMode() && e.button === 0 && this.tutorial.activeGate?.allowPointerAttack) {
+          this._completeSpotlightGate();
+          this.input.triggerTouchAttack();
+          this.input.lockPointer();
+        }
+      });
+    }
+
+    // Capture-phase keyboard whitelist: while a spotlight tutorial gate is active,
+    // ONLY the 1-2 specified keys are accepted; all other keys are blocked.
+    window.addEventListener('keydown', (e) => {
+      if (this.state.mode !== 'playing' || this.state.isSandbox || !this.tutorial.isFrozen()) return;
+      if (e.code === 'F11' || e.code === 'F12') return;
+      if (this.tutorial.matchesGateKey(e.code)) {
+        const done = this._completeSpotlightGate();
+        if (done?.actionType === 'interact') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (this.currentNearest) this._handleInteract(this.currentNearest);
+        }
+        // For move/jump/dash/attack/skill/ult, allow the event through to InputManager
+        // so the player immediately performs that exact action on unpause!
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
 
     // Fullscreen guard button: re-enter fullscreen & resume immediately
     if (this.btnEnterFs) {
@@ -365,6 +404,7 @@ class BondQuestApp {
       this._setFullscreenBlocked(false);
       this.summitPortalUnlocked = false;
       this.summitPortalTriggered = false;
+      this.hud.clearSpotlightHighlight();
       this.state.resetRun('title');
       this.input.setGameplayActive(false);
       this.touchUI.setVisible(false);
@@ -470,6 +510,9 @@ class BondQuestApp {
     this.overlays.setTouchMode(isTouch);
     this.touchUI.setVisible(isTouch && this.state.mode === 'playing' && !this.fullscreenBlocked);
     this._syncLanguage();
+    if (!this.state.isSandbox && this.state.mode === 'playing') {
+      this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
+    }
   }
 
   _syncLanguage() {
@@ -743,13 +786,63 @@ class BondQuestApp {
     this._prevGrounded = true;
     this._prevDashCooldown = 0;
     this._ultWasReady = false;
+    this._wasTutFrozen = false;
+    this.hud.clearSpotlightHighlight();
     if (!sandbox) {
       this.tutorial.notifyStart();
+      this._syncSpotlightFreeze();
       this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
     } else {
       this.hud.updateTutorial(null, this.state.lang);
     }
     this._updateInteractableVisuals();
+  }
+
+  _syncSpotlightFreeze() {
+    const frozen = !this.state.isSandbox && this.state.mode === 'playing' && this.tutorial.isFrozen();
+    if (frozen && !this._wasTutFrozen) {
+      this.input.clearAll();
+      this.input.unlockPointer();
+    }
+    this._wasTutFrozen = frozen;
+  }
+
+  _completeSpotlightGate() {
+    const done = this.tutorial.completeActiveGate();
+    this._wasTutFrozen = false;
+    this.audio.click();
+    this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
+    return done;
+  }
+
+  _pollTouchGateRelease() {
+    const gate = this.tutorial.activeGate;
+    if (!gate) return false;
+    if (gate.actionType === 'move' && this.input.getMoveVector().len >= 0.22) {
+      this._completeSpotlightGate();
+      return true;
+    }
+    if (gate.actionType === 'jump' && (this.input.isDown('Space') || this.input.justPressed.has('Space'))) {
+      this._completeSpotlightGate();
+      return true;
+    }
+    if (gate.actionType === 'dash' && (this.input.justPressed.has('ShiftLeft') || this.input.justPressed.has('ShiftRight'))) {
+      this._completeSpotlightGate();
+      return true;
+    }
+    if (gate.actionType === 'attack' && this.input.attackQueued) {
+      this._completeSpotlightGate();
+      return true;
+    }
+    if (gate.actionType === 'skill' && (this.input.justPressed.has('KeyQ') || this.input.justPressed.has('KeyK'))) {
+      this._completeSpotlightGate();
+      return true;
+    }
+    if (gate.actionType === 'ult' && this.input.justPressed.has('KeyF')) {
+      this._completeSpotlightGate();
+      return true;
+    }
+    return false;
   }
 
   _buildTutorialSnapshot() {
@@ -1038,6 +1131,7 @@ class BondQuestApp {
     this.state.save();
     this.state.mode = 'victory';
     this._setFullscreenBlocked(false);
+    this.hud.clearSpotlightHighlight();
     this.input.setGameplayActive(false);
     this.touchUI.setVisible(false);
     this.hud.updateEnemyBars([]);
@@ -1060,6 +1154,16 @@ class BondQuestApp {
     }
 
     if (this.state.mode === 'playing' && !this.fullscreenBlocked) {
+      if (!this.state.isSandbox && this.tutorial.isFrozen()) {
+        this._syncSpotlightFreeze();
+        this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
+        if (this._pollTouchGateRelease()) {
+          this._stepGameplay(rawDt);
+        }
+        this.world.render();
+        requestAnimationFrame((n) => this._loop(n));
+        return;
+      }
       if (this.hitstopTimer > 0) {
         this.hitstopTimer -= rawDt;
       } else {
@@ -1311,6 +1415,7 @@ class BondQuestApp {
         if (this.player.hp <= 0) {
           this.state.mode = 'gameover';
           this._setFullscreenBlocked(false);
+          this.hud.clearSpotlightHighlight();
           this.input.setGameplayActive(false);
           this.touchUI.setVisible(false);
           this.hud.updateEnemyBars([]);
@@ -1455,13 +1560,26 @@ class BondQuestApp {
 
       const gate1Done = !!this.interactables.find((x) => x.id === 'gate-1')?.cleared;
       const gate2Done = !!this.interactables.find((x) => x.id === 'gate-2')?.cleared;
+      const nearStage1Enemy = this.enemies.some(
+        (e) => e.alive && e.stageIndex === 0 && Math.abs(e.y - this.player.y) <= 3.5 && Math.hypot(e.x - this.player.x, e.z - this.player.z) <= 12.5,
+      );
+      const nearStage2Enemy = this.enemies.some(
+        (e) => e.alive && e.stageIndex === 1 && Math.abs(e.y - this.player.y) <= 3.5 && Math.hypot(e.x - this.player.x, e.z - this.player.z) <= 14.0,
+      );
+      const nearUnlockedQuizGate = !!(nearest && !nearest.cleared && nearest.mode === 'quiz' && this._isInteractableUnlocked(nearest));
+      const nearUnlockedDcGate = !!(nearest && !nearest.cleared && nearest.mode === 'dotcross' && this._isInteractableUnlocked(nearest));
       this.tutorial.tick(dt, {
         stageIndex: this.state.stageIndex,
         worldLoaded: this.worldLoaded,
         checkpointId: this.currentCheckpoint?.id || 'start',
         s1Done: gate1Done,
         s2Done: gate2Done,
+        nearStage1Enemy,
+        nearStage2Enemy,
+        nearUnlockedQuizGate,
+        nearUnlockedDcGate,
       });
+      this._syncSpotlightFreeze();
       this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
     }
     this.touchUI.update(this.player);

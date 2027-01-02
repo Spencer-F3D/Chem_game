@@ -12,6 +12,114 @@ const COMPASS_SECTORS = [
   { arrow: '↖', key: 'dirFrontLeft' },
 ];
 
+// Forced freeze-frame spotlight tutorial gates (Phases 0-2 only; CP3 Outpost & CP4 Boss stay 100% solo)
+export const TUTORIAL_GATES = {
+  move: {
+    id: 'move',
+    titleKey: 'gateMoveTitle',
+    descKey: 'gateMoveDesc',
+    keyBadgeEn: 'W / ↑',
+    keyBadgeZh: 'W / ↑',
+    touchBadgeKey: 'gateMoveTouchBadge',
+    allowedCodes: ['KeyW', 'ArrowUp'],
+    allowPointerAttack: false,
+    touchTargetId: 'touchJoystick',
+    pcHighlightId: null,
+    actionType: 'move',
+  },
+  jump: {
+    id: 'jump',
+    titleKey: 'gateJumpTitle',
+    descKey: 'gateJumpDesc',
+    keyBadgeEn: 'SPACE',
+    keyBadgeZh: 'SPACE 空白鍵',
+    touchBadgeKey: 'gateJumpTouchBadge',
+    allowedCodes: ['Space'],
+    allowPointerAttack: false,
+    touchTargetId: 'btnTouchJump',
+    pcHighlightId: null,
+    actionType: 'jump',
+  },
+  dash: {
+    id: 'dash',
+    titleKey: 'gateDashTitle',
+    descKey: 'gateDashDesc',
+    keyBadgeEn: 'SHIFT',
+    keyBadgeZh: 'SHIFT',
+    touchBadgeKey: 'gateDashTouchBadge',
+    allowedCodes: ['ShiftLeft', 'ShiftRight'],
+    allowPointerAttack: false,
+    touchTargetId: 'btnTouchDash',
+    pcHighlightId: null,
+    actionType: 'dash',
+  },
+  attack: {
+    id: 'attack',
+    titleKey: 'gateAttackTitle',
+    descKey: 'gateAttackDesc',
+    keyBadgeEn: 'LMB / J',
+    keyBadgeZh: '滑鼠左鍵 / J',
+    touchBadgeKey: 'gateAttackTouchBadge',
+    allowedCodes: ['KeyJ'],
+    allowPointerAttack: true,
+    touchTargetId: 'btnTouchAttack',
+    pcHighlightId: 'slotNormal',
+    actionType: 'attack',
+  },
+  interact_quiz: {
+    id: 'interact_quiz',
+    titleKey: 'gateQuizTitle',
+    descKey: 'gateQuizDesc',
+    keyBadgeEn: 'E',
+    keyBadgeZh: 'E',
+    touchBadgeKey: 'gateInteractTouchBadge',
+    allowedCodes: ['KeyE'],
+    allowPointerAttack: false,
+    touchTargetId: 'interactPrompt',
+    pcHighlightId: 'interactPrompt',
+    actionType: 'interact',
+  },
+  skill: {
+    id: 'skill',
+    titleKey: 'gateSkillTitle',
+    descKey: 'gateSkillDesc',
+    keyBadgeEn: 'Q / K',
+    keyBadgeZh: 'Q / K',
+    touchBadgeKey: 'gateSkillTouchBadge',
+    allowedCodes: ['KeyQ', 'KeyK'],
+    allowPointerAttack: false,
+    touchTargetId: 'btnTouchSkill',
+    pcHighlightId: 'slotSkill',
+    actionType: 'skill',
+  },
+  ult: {
+    id: 'ult',
+    titleKey: 'gateUltTitle',
+    descKey: 'gateUltDesc',
+    keyBadgeEn: 'F',
+    keyBadgeZh: 'F',
+    touchBadgeKey: 'gateUltTouchBadge',
+    allowedCodes: ['KeyF'],
+    allowPointerAttack: false,
+    touchTargetId: 'btnTouchUlt',
+    pcHighlightId: 'slotUlt',
+    actionType: 'ult',
+  },
+  interact_dc: {
+    id: 'interact_dc',
+    titleKey: 'gateDcTitle',
+    descKey: 'gateDcDesc',
+    keyBadgeEn: 'E',
+    keyBadgeZh: 'E',
+    touchBadgeKey: 'gateInteractTouchBadge',
+    allowedCodes: ['KeyE'],
+    allowPointerAttack: false,
+    touchTargetId: 'interactPrompt',
+    pcHighlightId: 'interactPrompt',
+    actionType: 'interact',
+  },
+};
+
 export function computeRelativeCompass(playerPos, targetPos, cameraYaw) {
   const dx = targetPos.x - playerPos.x;
   const dy = (targetPos.y ?? playerPos.y) - playerPos.y;
@@ -69,6 +177,46 @@ export class TutorialGuide {
     this.collapsed = false;
     this.lastPlayerPos = null;
     this._sealBumpCooldown = 0;
+
+    // Forced freeze-frame spotlight gate state
+    this.completedGates = new Set();
+    this.activeGate = null;
+    this.gateCooldown = 0;
+  }
+
+  isFrozen() {
+    return this.activeGate !== null;
+  }
+
+  triggerGate(gateId, { ignoreCooldown = false } = {}) {
+    if (this.phaseIndex >= 3) return false; // Never freeze during CP3 Outpost or CP4 Boss solo trials
+    if (this.activeGate) return false;
+    if (!ignoreCooldown && this.gateCooldown > 0) return false;
+    if (this.completedGates.has(gateId)) return false;
+    const def = TUTORIAL_GATES[gateId];
+    if (!def) return false;
+    this.activeGate = def;
+    return true;
+  }
+
+  matchesGateKey(code) {
+    if (!this.activeGate) return false;
+    return this.activeGate.allowedCodes.includes(code);
+  }
+
+  completeActiveGate() {
+    if (!this.activeGate) return null;
+    const done = this.activeGate;
+    this.completedGates.add(done.id);
+    this.activeGate = null;
+    this.gateCooldown = 0.9;
+
+    // Mark corresponding checklist action immediately when player performs the gated input
+    if (done.id === 'jump') this.actions.jumped = true;
+    else if (done.id === 'dash') this.actions.dashed = true;
+    else if (done.id === 'skill') this.actions.skillCast = true;
+    else if (done.id === 'ult') this.actions.ultCast = true;
+    return done;
   }
 
   toggleCollapsed() {
@@ -97,6 +245,7 @@ export class TutorialGuide {
 
   notifyStart() {
     this.queueTip('welcome', 'tipWelcome', 6.0);
+    this.triggerGate('move', { ignoreCooldown: true });
   }
 
   notifyMove(playerPos) {
@@ -145,6 +294,9 @@ export class TutorialGuide {
 
   notifyUltReady() {
     this.queueTip('ult_ready', 'tipUltReady', 5.5);
+    if (this.phaseIndex <= 2) {
+      this.triggerGate('ult', { ignoreCooldown: true });
+    }
   }
 
   notifyPlayerHurt(hpRatio) {
@@ -206,6 +358,7 @@ export class TutorialGuide {
 
   tick(dt, context) {
     if (this._sealBumpCooldown > 0) this._sealBumpCooldown = Math.max(0, this._sealBumpCooldown - dt);
+    if (this.gateCooldown > 0) this.gateCooldown = Math.max(0, this.gateCooldown - dt);
 
     // Sync phase forward with progression (never regresses backward)
     const {
@@ -214,6 +367,10 @@ export class TutorialGuide {
       checkpointId = 'start',
       s1Done = false,
       s2Done = false,
+      nearStage1Enemy = false,
+      nearStage2Enemy = false,
+      nearUnlockedQuizGate = false,
+      nearUnlockedDcGate = false,
     } = context;
 
     if (!worldLoaded) {
@@ -250,6 +407,31 @@ export class TutorialGuide {
       this.actions.dashed
     ) {
       this.queueTip('basics_done', 'tipBasicsDone', 5.5);
+    }
+
+    // Auto-trigger contextual freeze-frame spotlight gates (only in tutorial phases 0-2)
+    if (!this.activeGate && this.phaseIndex <= 2 && this.gateCooldown <= 0) {
+      if (this.phaseIndex === 0) {
+        if (!this.completedGates.has('move')) {
+          this.triggerGate('move');
+        } else if (this.actions.moved && !this.completedGates.has('jump')) {
+          this.triggerGate('jump');
+        } else if (this.actions.jumped && !this.completedGates.has('dash')) {
+          this.triggerGate('dash');
+        }
+      } else if (this.phaseIndex === 1) {
+        if (nearStage1Enemy && !this.completedGates.has('attack')) {
+          this.triggerGate('attack');
+        } else if (nearUnlockedQuizGate && !this.completedGates.has('interact_quiz')) {
+          this.triggerGate('interact_quiz');
+        }
+      } else if (this.phaseIndex === 2) {
+        if (nearStage2Enemy && !this.completedGates.has('skill')) {
+          this.triggerGate('skill');
+        } else if (nearUnlockedDcGate && !this.completedGates.has('interact_dc')) {
+          this.triggerGate('interact_dc');
+        }
+      }
     }
 
     // Advance active coach tip timer
@@ -456,6 +638,7 @@ export class TutorialGuide {
       compass,
       targetLabelKey,
       activeTip: this.activeTip,
+      activeGate: this.activeGate,
     };
   }
 

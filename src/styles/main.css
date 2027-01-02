@@ -257,6 +257,139 @@ body {
   pointer-events: none;
 }
 
+/* Forced Freeze-Frame Spotlight Tutorial Overlay */
+.tut-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(2, 6, 16, 0.74);
+  backdrop-filter: brightness(0.62) blur(2px);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.tut-gate-card {
+  max-width: min(440px, calc(100vw - 32px));
+  background: rgba(11, 18, 32, 0.96);
+  border: 1.5px solid rgba(251, 191, 36, 0.75);
+  border-radius: 16px;
+  padding: 20px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(251, 191, 36, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translateY(-28px);
+}
+
+.tut-gate-badge {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.tut-gate-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.tut-gate-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.tut-gate-key-row {
+  margin: 4px 0 2px;
+}
+
+.tut-gate-key {
+  display: inline-block;
+  padding: 8px 20px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #0f172a;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.65);
+  animation: tutKeyPulse 1.3s ease-in-out infinite;
+}
+
+.tut-gate-lock-hint {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+@keyframes tutKeyPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.55);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 30px rgba(251, 191, 36, 0.92);
+  }
+}
+
+/* While frozen, dim & lock non-highlighted controls while elevating the single allowed target */
+body.tut-frozen .touch-look-zone {
+  pointer-events: none !important;
+}
+
+body.tut-frozen .hud-top,
+body.tut-frozen .tutorial-card,
+body.tut-frozen .coach-tip {
+  pointer-events: none !important;
+  filter: brightness(0.45);
+}
+
+body.tut-frozen .touch-controls:has(.tut-spotlight-target),
+body.tut-frozen .skill-bar:has(.tut-spotlight-target),
+body.tut-frozen .hud-bottom:has(.tut-spotlight-target) {
+  z-index: 36 !important;
+}
+
+body.tut-frozen .touch-controls:has(.tut-spotlight-target) .touch-joystick:not(.tut-spotlight-target),
+body.tut-frozen .touch-controls:has(.tut-spotlight-target) .touch-btn:not(.tut-spotlight-target),
+body.tut-frozen .skill-bar:has(.tut-spotlight-target) .skill-slot:not(.tut-spotlight-target),
+body.tut-frozen .hud-bottom:has(.tut-spotlight-target) > :not(.tut-spotlight-target) {
+  pointer-events: none !important;
+  opacity: 0.22 !important;
+  filter: brightness(0.4) !important;
+}
+
+.tut-spotlight-target {
+  position: relative;
+  z-index: 38 !important;
+  pointer-events: auto !important;
+  opacity: 1 !important;
+  filter: none !important;
+  box-shadow: 0 0 0 3px #fbbf24, 0 0 28px rgba(251, 191, 36, 0.9) !important;
+  animation: tutTargetGlow 1.2s ease-in-out infinite;
+}
+
+.touch-joystick.tut-spotlight-target,
+.touch-btn.tut-spotlight-target {
+  position: absolute !important;
+}
+
+@keyframes tutTargetGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #fbbf24, 0 0 20px rgba(251, 191, 36, 0.72);
+  }
+  50% {
+    box-shadow: 0 0 0 5px #fde68a, 0 0 34px rgba(251, 191, 36, 1);
+  }
+}
+
 .hud-panel {
   background: var(--bg-glass);
   border: 1px solid var(--border);
@@ -1989,5 +2122,25 @@ body.is-touch .opt-key {
     max-width: min(360px, calc(100vw - 24px));
     padding: 6px 12px;
     font-size: 11px;
+  }
+
+  .tut-gate-card {
+    padding: 12px 16px;
+    gap: 6px;
+    max-width: min(340px, calc(100vw - 28px));
+    transform: translateY(-12px);
+  }
+
+  .tut-gate-title {
+    font-size: 15px;
+  }
+
+  .tut-gate-desc {
+    font-size: 11.5px;
+  }
+
+  .tut-gate-key {
+    padding: 5px 14px;
+    font-size: 13px;
   }
 }

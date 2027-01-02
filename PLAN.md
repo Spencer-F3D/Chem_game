@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.14.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.15.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -70,6 +70,9 @@
 - **Phase 2C（`v2.13.0`）— 5 階段互動新手教程、方向距離指引與獨立實戰／Boss 試煉（`TutorialGuide.js`）**
   - 新增獨立模組 `src/gameplay/TutorialGuide.js`（零 DOM 依賴），將 `world.glb` 5 處檢查點規劃為：教學 1（CP0 起點基礎操作）→ 教學 2（CP1 打小怪＋`NaCl` 分類題）→ 教學 3（CP2 `Q`/`F` 技能大招＋`H₂O` 點叉圖）→ 獨立實戰關（CP3 前哨 4 名守衛由玩家獨自清場）→ 最終 Boss 決戰（CP4 聖殿由玩家獨自迎戰護衛與 Boss 並完成第 3 關門與寶箱）。
   - 新增左側互動教學清單卡（`#tutorialCard`，可按 `H` 或按鈕收合，自動偵測移動／轉視角／跳躍／衝刺／普攻／技能／大招即時打勾）、相對鏡頭方位箭頭與高低層距離指引（`computeRelativeCompass`），以及 12 種以上情境動態提示條（`#coachTip`，支援 EN/繁中與 PC/觸控雙模式文案）。
+- **Phase 2C.1（`v2.15.0`）— 強制聚光燈暫停教學（凍結時間、鎖定並調暗螢幕、限制特定 1–2 鍵、手機端高亮穿透）**
+  - 於 `TutorialGuide.js` 新增 8 道關鍵強制教學閘門（移動 `W/↑`、跳躍 `Space`、衝刺 `Shift`、普攻 `LMB/J`、分類答題 `E`、技能 `Q/K`、大招 `F`、點叉圖 `E`），僅於教學 1–3 階段觸發，CP3 前哨與 CP4 Boss 戰絕不凍結。
+  - 觸發時完全暫停遊戲世界時間與特效、覆蓋調暗全螢幕暗幕（`#tutorialSpotlight`），以 capture-phase 白名單攔截一切非指定按鍵；按下允許的 1–2 鍵（或於手機端操作唯一發光高亮的搖桿／動作鈕／互動鈕，其餘控制全鎖定變暗）立即解除暫停並同步執行該動作。
 
 - **Phase 2B.2（`v2.14.0`）— 正式主角模型掛載、`1.5×` 縮放與 10 動作狀態機（`player.glb` 鐵罐頭騎士 Iron Knight）**
   - 由 `3D模型/角色/20270102-iron-knight-k7a4/deliverables/iron-knight.glb`（`v009`，`5,656,068 bytes`，16,272 tris，27 骨骼，7 種三層 PBR 材質與 19 張內嵌貼圖，原高 `1.65 m`）複製為 `public/assets/models/player.glb` 並更新 `manifest.json`。
