@@ -418,9 +418,10 @@ test('enemy model asset: enemy.glb (glTF header), manifest.json, and GLB Enemy a
     quaternion: { identity() {} },
   };
   const actions = new Map();
-  const mkGlbEnemyVisual = () => ({
+  const mkGlbEnemyVisual = (modelScale = 1.45) => ({
     root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
     model: {},
+    modelScale,
     mixer: {
       clipAction(clip) {
         if (!actions.has(clip)) actions.set(clip, mkAction());
@@ -434,14 +435,15 @@ test('enemy model asset: enemy.glb (glTF header), manifest.json, and GLB Enemy a
     rootBone,
     flashMats: [],
     shadowMat: { opacity: 0.36 },
-    height: 1.75,
-    radius: 0.54,
+    height: Number((1.75 * modelScale).toFixed(2)),
+    radius: Number((0.54 * modelScale).toFixed(2)),
     isGLB: true,
   });
 
-  const e = new Enemy({ id: 'g1', x: 0, z: 0, hp: 100, isBoss: false }, mkGlbEnemyVisual());
+  const e = new Enemy({ id: 'g1', x: 0, z: 0, hp: 100, isBoss: false }, mkGlbEnemyVisual(1.45));
   assert.equal(e.isGLB, true);
   assert.equal(e.activeAnim, 'Idle');
+  assert.ok(e.height >= 1.65 * 1.5, `GLB enemy height ${e.height} must be >= 1.5x player height (2.475m)`);
 
   // Normal hit triggers Hurt without duplicate velocity knockback
   e.takeDamage(20, 0, -1, 'normal');
@@ -450,13 +452,13 @@ test('enemy model asset: enemy.glb (glTF header), manifest.json, and GLB Enemy a
   assert.equal(e.vx, 0);
   assert.equal(e.vz, 0);
 
-  // Simulate Root Motion backward step committed on Q-skill re-stagger
-  e.rotY = 0; // facing +Z, Root.z = -0.38 -> world z -= 0.38
+  // Simulate Root Motion backward step committed on Q-skill re-stagger (scaled by modelScale 1.45)
+  e.rotY = 0; // facing +Z, Root.z = -0.38 * 1.45 -> world z -= 0.551
   rootBone.position.z = -0.38;
   e.takeDamage(25, 0, -1, 'skill');
   assert.equal(e.state, 'hurt_q');
   assert.equal(e.activeAnim, 'HurtQ');
-  assert.ok(Math.abs(e.z - (-0.38)) < 1e-4, `expected Root motion commit z=-0.38, got ${e.z}`);
+  assert.ok(Math.abs(e.z - (-0.38 * 1.45)) < 1e-4, `expected scaled Root motion commit z=${-0.38 * 1.45}, got ${e.z}`);
   assert.equal(rootBone.position.z, 0, 'rootBone must reset after commit');
 
   // Lethal Ultimate triggers DieF, stays visible until deathHoldDuration passes

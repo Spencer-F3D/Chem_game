@@ -13,6 +13,7 @@ export class Enemy {
     this.mesh = visual.root;
     this.radius = visual.radius;
     this.height = visual.height;
+    this.modelScale = visual.modelScale ?? 1.0;
     this.isGLB = !!visual.isGLB && !!visual.mixer && !!visual.clips;
 
     this.spawnX = def.x;
@@ -62,8 +63,8 @@ export class Enemy {
   _commitRootMotion(colliders = this.lastColliders, collisionGrid = this.lastCollisionGrid) {
     const rb = this.visual.rootBone;
     if (!rb) return;
-    const rx = rb.position.x;
-    const rz = rb.position.z;
+    const rx = rb.position.x * this.modelScale;
+    const rz = rb.position.z * this.modelScale;
     if (Math.abs(rx) > 1e-4 || Math.abs(rz) > 1e-4) {
       const cosY = Math.cos(this.rotY);
       const sinY = Math.sin(this.rotY);
@@ -266,7 +267,7 @@ export class Enemy {
     const dist = Math.hypot(dx, dz);
     const sameLayer = Math.abs(dy) < 4.5;
     const aggro = this.isBoss ? 22 : 16;
-    const strikeDist = this.isBoss ? 2.6 : 1.95;
+    const strikeDist = this.isBoss ? 2.6 : (this.isGLB ? 2.35 : 1.95);
 
     let hitPlayer = null;
     let desiredAnim = 'Idle';
@@ -434,8 +435,8 @@ export class Enemy {
     this.mesh.position.set(this.x, this.y, this.z);
     this.mesh.rotation.y = this.rotY;
     if (this.isGLB && this.visual.shadow && this.visual.rootBone) {
-      this.visual.shadow.position.x = this.visual.rootBone.position.x;
-      this.visual.shadow.position.z = this.visual.rootBone.position.z;
+      this.visual.shadow.position.x = this.visual.rootBone.position.x * this.modelScale;
+      this.visual.shadow.position.z = this.visual.rootBone.position.z * this.modelScale;
     }
   }
 }

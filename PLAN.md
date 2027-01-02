@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.12.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.12.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -63,10 +63,10 @@
 - **Phase 2A.11（`v2.11.0`）— 邊緣倒角與三層程序化材質升級**
   - 導入 `RoundedBoxGeometry` 微倒角至 6 座 `Visual_Solid_Portal`（新增玄武岩柱礎、拉絲金屬護角環與倒角門楣頂帽）、關卡門框、獎勵寶箱、實驗台與護邊銜接樑，消除生硬 90° 直角。
   - GLSL 擴充為四大三層材質家族（`stone`／`basalt`／`metal`／`crystal`）：低頻 `roughness` 局部霧面／微反光變化、微凹凸（石板倒角拼縫與微小高低錯落、深谷岩壁水平鑿石層、玄武岩微裂紋、拉絲金屬＋微氧化色差、切面晶體邊緣磨砂）、縫隙與貼地接觸 AO、以及 `length(fwidth(vEnvWorldNormal))` 幾何邊緣磨白與刮痕。
-- **Phase 2B.1（`v2.12.0`）— 正式小怪模型掛載（`enemy.glb` 試煉石甲哨兵 Ruin Sentinel）**
+- **Phase 2B.1（`v2.12.1`）— 正式小怪模型掛載與體型等比放大（`enemy.glb` 試煉石甲哨兵 Ruin Sentinel）**
   - 由 `3D模型/敵人/20270102-ruin-sentinel-r7k4/deliverables/ruin-sentinel.glb`（`v006`，`2,830,076 bytes`，9,276 tris，18 關節剛體骨架，9 張內嵌 PBR 貼圖）複製為 `public/assets/models/enemy.glb` 並更新 `manifest.json`（Boss 仍保留白盒紅柱金冠，玩家仍保留藍方塊）。
-  - `AssetManager.createGLBEnemyVisual()` 採 `SkeletonUtils.clone` 複製骨架並依實例獨立複製非發光材質（保留 `Mat_CrimsonCore` 紅光並支援獨立受擊閃白），關閉蒙皮 `frustumCulled` 避免 `DieF` 擊飛消失。
-  - `Enemy.js` 實作完整 8 動作狀態機（`Idle`、`Chase`、`Windup`、`Attack` `t ≈ 0.15s` 命中、`Hurt` 退 1 步、`HurtQ` Q 技退 3 步、`Die` 一般死亡、`DieF` F 技擊飛死亡），含 `Root` 位移提交與競技場邊界夾限（避免重複物理擊退與瞬移回彈），以及 `updateDeath(dt)` 倒地播放完後自動隱藏。
+  - `AssetManager.createGLBEnemyVisual()` 預設 `modelScale = 1.45`（高 **`2.54 m`**，達主角 `1.65 m` 之 **`1.54×`**；碰撞半徑 `0.78 m`、`strikeDist = 2.35 m`）；採 `SkeletonUtils.clone` 複製骨架並依實例獨立複製非發光材質（保留 `Mat_CrimsonCore` 紅光並支援獨立受擊閃白），關閉蒙皮 `frustumCulled` 避免 `DieF` 擊飛消失。
+  - `Enemy.js` 實作完整 8 動作狀態機（`Idle`、`Chase`、`Windup`、`Attack` `t ≈ 0.15s` 命中、`Hurt` 退 1 步、`HurtQ` Q 技退 3 步、`Die` 一般死亡、`DieF` F 技擊飛死亡），`Root` 位移提交與接觸陰影皆依 `modelScale` 精準等比換算（避免重複物理擊退與瞬移回彈），以及 `updateDeath(dt)` 倒地播放完後自動隱藏。
 
 ---
 

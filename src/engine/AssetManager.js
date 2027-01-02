@@ -160,9 +160,11 @@ export class AssetManager {
   }
 
   // Imported GLB Enemy (Ruin Sentinel, 18-joint rig, 8 animation clips)
-  createGLBEnemyVisual(gltf, { isBoss = false } = {}) {
+  // Default modelScale = 1.45 -> 2.54m tall (~1.54x of 1.65m player height)
+  createGLBEnemyVisual(gltf, { isBoss = false, modelScale = 1.45 } = {}) {
     const root = new THREE.Group();
     const model = SkeletonUtils.clone(gltf.scene);
+    model.scale.setScalar(modelScale);
     const matMap = new Map();
     const flashMats = [];
 
@@ -204,8 +206,9 @@ export class AssetManager {
 
     root.add(model);
 
-    const radius = isBoss ? 0.92 : 0.54;
-    const height = isBoss ? 2.6 : 1.75;
+    const scale = isBoss ? 1.0 : modelScale;
+    const radius = isBoss ? 0.92 : Number((0.54 * scale).toFixed(2));
+    const height = isBoss ? 2.6 : Number((1.75 * scale).toFixed(2));
 
     let shadowTex = null;
     if (typeof document !== 'undefined') {
@@ -244,6 +247,7 @@ export class AssetManager {
     return {
       root,
       model,
+      modelScale: scale,
       mixer,
       clips,
       rootBone,
