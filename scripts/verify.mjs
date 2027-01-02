@@ -15,6 +15,7 @@ import { DotCrossSession } from '../src/gameplay/DotCrossEngine.js';
 import { Enemy } from '../src/gameplay/Enemy.js';
 import { Player } from '../src/gameplay/Player.js';
 import { QuizSession, buildQuizSteps } from '../src/gameplay/QuizEngine.js';
+import { TutorialGuide, computeRelativeCompass } from '../src/gameplay/TutorialGuide.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -475,7 +476,106 @@ test('enemy model asset: enemy.glb (glTF header), manifest.json, and GLB Enemy a
   assert.equal(e.state, 'dead');
 });
 
-// 13. Version sync check
+// 13. Guided 5-phase TutorialGuide & relative compass checks
+test('TutorialGuide: 5-phase progression, action checklist, solo outpost/boss handoff, compass & no red-ring copy', () => {
+  const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="tutorialCard"'), 'index.html missing #tutorialCard');
+  assert.ok(html.includes('id="coachTip"'), 'index.html missing #coachTip');
+  assert.ok(html.includes('id="btnTutToggle"'), 'index.html missing #btnTutToggle');
+
+  // Ensure no stale red-ring telegraphs in tutorial i18n strings
+  for (const lang of ['en', 'zh']) {
+    for (const [k, v] of Object.entries(UI_STRINGS[lang])) {
+      assert.ok(!v.includes('紅圈') && !/red\s+ring/i.test(v), `stale red-ring wording in ${lang}.${k}`);
+    }
+  }
+
+  // Compass relative direction checks (yaw=0 faces -Z, right is +X)
+  const ahead = computeRelativeCompass({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -10 }, 0);
+  assert.equal(ahead.dirKey, 'dirAhead');
+  assert.equal(ahead.arrow, '↑');
+  assert.equal(ahead.dist, 10);
+  const rightUp = computeRelativeCompass({ x: 0, y: 0, z: 0 }, { x: 10, y: 6, z: 0 }, 0);
+  assert.equal(rightUp.dirKey, 'dirRight');
+  assert.equal(rightUp.arrow, '→');
+  assert.equal(rightUp.elev, 'up');
+
+  const guide = new TutorialGuide();
+  guide.notifyStart();
+  assert.equal(guide.phaseIndex, 0);
+  assert.equal(guide.activeTip?.id, 'welcome');
+
+  // Complete basic actions
+  guide.notifyMove({ x: 0, z: 0 });
+  guide.notifyMove({ x: 3, z: 0 });
+  guide.notifyLook(80, 0);
+  guide.notifyJump();
+  guide.notifyDash();
+
+  const mockEnemies = [
+    { stageIndex: 0, alive: true, x: -6, y: -5, z: 16, isBoss: false },
+    { stageIndex: 1, alive: true, x: 19, y: 5.5, z: -50, isBoss: false },
+    { stageIndex: -2, enemyGroup: 'outpost', alive: true, x: -44, y: 13, z: 64, isBoss: false },
+    { stageIndex: 2, alive: true, x: 13, y: 21, z: -6, isBoss: false },
+    { stageIndex: 2, alive: true, x: 14, y: 21, z: -14, isBoss: true },
+  ];
+  const mockInteractables = [
+    { id: 'gate-1', x: 1.5, y: -5, z: 20, cleared: false },
+    { id: 'gate-2', x: 18, y: 5.5, z: -62, cleared: false },
+    { id: 'gate-3', x: 5.5, y: 21, z: -19.5, cleared: false },
+    { id: 'chest-3', x: 11.5, y: 21, z: -24.5, cleared: false },
+  ];
+
+  guide.tick(0.1, { stageIndex: 0, worldLoaded: true, checkpointId: 'start', s1Done: false, s2Done: false });
+  const snap0 = guide.getSnapshot({
+    player: { x: -66, y: 2, z: 10 },
+    cameraYaw: 0,
+    enemies: mockEnemies,
+    interactables: mockInteractables,
+    checkpoints: WORLD_MAP_LAYOUT.checkpoints,
+    worldLoaded: true,
+  });
+  assert.equal(snap0.isSolo, false);
+  assert.ok(snap0.steps.every((s) => s.done), 'all 4 phase-0 basic steps should be marked done');
+  assert.ok(snap0.compass && snap0.compass.dist > 0);
+
+  // Advance to CP1 -> CP2 -> CP3 (solo outpost) -> CP4 (solo boss)
+  guide.notifyCheckpoint('stage1');
+  assert.equal(guide.phaseIndex, 1);
+  guide.notifyNormalHit();
+  guide.notifyCheckpoint('stage2');
+  assert.equal(guide.phaseIndex, 2);
+  guide.notifySkillCast();
+  guide.notifyUltCast();
+  guide.notifyCheckpoint('stage3');
+  assert.equal(guide.phaseIndex, 3);
+  const snap3 = guide.getSnapshot({
+    player: { x: -48, y: 13, z: 52 },
+    cameraYaw: 0,
+    enemies: mockEnemies,
+    interactables: mockInteractables,
+    checkpoints: WORLD_MAP_LAYOUT.checkpoints,
+    worldLoaded: true,
+  });
+  assert.equal(snap3.isSolo, true, 'CP3 outpost trial must switch to solo mode');
+  assert.equal(snap3.badgeKey, 'tutBadgeSolo');
+
+  guide.notifyCheckpoint('stage4');
+  assert.equal(guide.phaseIndex, 4);
+  const snap4 = guide.getSnapshot({
+    player: { x: 27, y: 21, z: -2 },
+    cameraYaw: 0,
+    enemies: mockEnemies,
+    interactables: mockInteractables,
+    checkpoints: WORLD_MAP_LAYOUT.checkpoints,
+    worldLoaded: true,
+  });
+  assert.equal(snap4.isSolo, true, 'CP4 boss sanctum must stay in solo mode');
+  assert.equal(snap4.badgeKey, 'tutBadgeBoss');
+  assert.equal(snap4.targetLabelKey, 'tutTargetGuard', 'boss room should guide to guards before boss');
+});
+
+// 14. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));

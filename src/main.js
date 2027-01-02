@@ -24,6 +24,7 @@ import { WorldScene } from './engine/WorldScene.js';
 import { Enemy } from './gameplay/Enemy.js';
 import { GameState } from './gameplay/GameState.js';
 import { Player } from './gameplay/Player.js';
+import { TutorialGuide } from './gameplay/TutorialGuide.js';
 import { DotCrossModal } from './ui/DotCrossModal.js';
 import { HudUI } from './ui/HudUI.js';
 import { OverlayUI } from './ui/OverlayUI.js';
@@ -75,6 +76,10 @@ class BondQuestApp {
     this.interactables = [];
     this.sealWalls = [];
     this.hitstopTimer = 0;
+    this.tutorial = new TutorialGuide();
+    this._prevGrounded = true;
+    this._prevDashCooldown = 0;
+    this._ultWasReady = false;
 
     this._bindUI();
     this._syncTouchMode();
@@ -140,6 +145,7 @@ class BondQuestApp {
       },
       collisionTriangles: () => (this.collisionGrid ? this.collisionGrid.triangleCount : 0),
       checkpoint: () => this.currentCheckpoint,
+      tutorial: () => (this.state.isSandbox ? null : this._buildTutorialSnapshot()),
       teleport: (x, y, z) => {
         this.player.x = x;
         this.player.y = y;
@@ -253,6 +259,19 @@ class BondQuestApp {
       });
     }
 
+    const btnTutToggle = document.getElementById('btnTutToggle');
+    if (btnTutToggle) {
+      btnTutToggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.audio.click();
+        this.tutorial.toggleCollapsed();
+        if (!this.state.isSandbox && this.state.mode === 'playing') {
+          this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
+        }
+      });
+    }
+
     const interactBtn = document.getElementById('interactPrompt');
     if (interactBtn) {
       interactBtn.addEventListener('click', (e) => {
@@ -342,6 +361,9 @@ class BondQuestApp {
         this.startRun(this.state.isSandbox);
       } else if (e.code === 'KeyM' && this.state.mode === 'playing') {
         toggleMute();
+      } else if (e.code === 'KeyH' && this.state.mode === 'playing' && !this.state.isSandbox) {
+        this.tutorial.toggleCollapsed();
+        this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
       }
     });
   }
@@ -640,7 +662,28 @@ class BondQuestApp {
     this.hud.setVisible(true);
     this.input.setGameplayActive(!this.fullscreenBlocked);
     this.touchUI.setVisible(this.input.isTouchMode() && !this.fullscreenBlocked);
+    this.tutorial.reset();
+    this._prevGrounded = true;
+    this._prevDashCooldown = 0;
+    this._ultWasReady = false;
+    if (!sandbox) {
+      this.tutorial.notifyStart();
+      this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
+    } else {
+      this.hud.updateTutorial(null, this.state.lang);
+    }
     this._updateInteractableVisuals();
+  }
+
+  _buildTutorialSnapshot() {
+    return this.tutorial.getSnapshot({
+      player: this.player,
+      cameraYaw: this.cameraRig.yaw,
+      enemies: this.enemies,
+      interactables: this.interactables,
+      checkpoints: WORLD_MAP_LAYOUT.checkpoints,
+      worldLoaded: this.worldLoaded,
+    });
   }
 
   setPaused(paused) {
@@ -758,6 +801,7 @@ class BondQuestApp {
 
     if (item.mode === 'quiz') {
       this.state.mode = 'quiz';
+      if (!this.state.isSandbox) this.tutorial.notifyQuizOpen();
       this.input.setGameplayActive(false);
       this.touchUI.setVisible(false);
       this.hud.updateEnemyBars([]);
@@ -807,6 +851,7 @@ class BondQuestApp {
       });
     } else if (item.mode === 'dotcross') {
       this.state.mode = 'dotcross';
+      if (!this.state.isSandbox) this.tutorial.notifyDotCrossOpen();
       this.input.setGameplayActive(false);
       this.touchUI.setVisible(false);
       this.hud.updateEnemyBars([]);
@@ -957,7 +1002,13 @@ class BondQuestApp {
         if (unlockedAny) {
           this.audio.stageClear();
           this.hud.showBanner(t(this.state.lang, 'bannerOutpostClear'), 2.4);
+          if (!this.state.isSandbox && e.enemyGroup === 'outpost') {
+            this.tutorial.notifyOutpostCleared();
+          }
         }
+      }
+      if (!this.state.isSandbox && e.stageIndex >= 0 && this._stageEnemiesAlive(e.stageIndex) === 0) {
+        this.tutorial.notifyStageEnemiesCleared(e.stageIndex);
       }
       this._updateInteractableVisuals();
     }
@@ -1002,6 +1053,21 @@ class BondQuestApp {
       this.sealWalls,
     );
 
+    if (!this.state.isSandbox) {
+      this.tutorial.notifyMove(this.player);
+      if (Math.abs(look.dx) + Math.abs(look.dy) > 0) {
+        this.tutorial.notifyLook(look.dx, look.dy);
+      }
+      if (this._prevGrounded && !this.player.grounded && this.player.vy > 3) {
+        this.tutorial.notifyJump();
+      }
+      if (this._prevDashCooldown <= 0 && this.player.dashCooldown > 0) {
+        this.tutorial.notifyDash();
+      }
+      this._prevGrounded = this.player.grounded;
+      this._prevDashCooldown = this.player.dashCooldown;
+    }
+
     // Checkpoints & natural fall respawn (world.glb)
     if (this.worldLoaded) {
       // Hard anti-skip guard: cannot enter Summit Goal while Stage 3 seal is still active
@@ -1028,6 +1094,9 @@ class BondQuestApp {
             this.visitedCheckpoints.add(cp.id);
             const cpLabel = this.state.lang === 'zh' ? cp.labelZh : cp.labelEn;
             this.hud.showBanner(`${t(this.state.lang, 'bannerCheckpoint')} ${cpLabel}`, 2.0);
+          }
+          if (!this.state.isSandbox) {
+            this.tutorial.notifyCheckpoint(cp.id);
           }
         }
       }
@@ -1075,6 +1144,7 @@ class BondQuestApp {
       }
 
       if (hitAny) {
+        if (!this.state.isSandbox) this.tutorial.notifyNormalHit();
         this.audio.hit(normalHit.heavy);
         this.hitstopTimer = COMBAT.hitstopSec;
         this.cameraRig.addShake(normalHit.heavy ? 0.42 : 0.22);
@@ -1083,6 +1153,7 @@ class BondQuestApp {
 
     // 2. Skill cast (Q / K)
     if (skillCast) {
+      if (!this.state.isSandbox) this.tutorial.notifySkillCast();
       this._applyRadialCast(skillCast, {
         ringColor: 0x38bdf8,
         burstColor: 0x38bdf8,
@@ -1096,6 +1167,7 @@ class BondQuestApp {
 
     // 3. Ultimate cast (F)
     if (ultCast) {
+      if (!this.state.isSandbox) this.tutorial.notifyUltCast();
       this.world.spawnShockwave(this.player.x, this.player.y + 0.16, this.player.z, ultCast.radius * 0.65, 0x38bdf8, 0.36);
       this._applyRadialCast(ultCast, {
         ringColor: 0xfbbf24,
@@ -1119,6 +1191,9 @@ class BondQuestApp {
       }
       const strike = e.update(dt, this.player, this.allColliders, this.collisionGrid);
       if (strike && this.player.takeDamage(strike.damage, strike.nx, strike.nz)) {
+        if (!this.state.isSandbox) {
+          this.tutorial.notifyPlayerHurt(this.player.hp / this.player.maxHp);
+        }
         this.audio.hurt();
         this.hud.flashDamage();
         this.cameraRig.addShake(0.35);
@@ -1233,6 +1308,35 @@ class BondQuestApp {
       interactLocked,
       pointerLocked: this.input.pointerLocked,
     });
+    if (!this.state.isSandbox) {
+      const ultReadyNow = this.player.ultEnergy >= COMBAT.ultMaxEnergy;
+      if (ultReadyNow && !this._ultWasReady) {
+        this.tutorial.notifyUltReady();
+      }
+      this._ultWasReady = ultReadyNow;
+
+      if (nearest && nearest.kind === 'gold_portal' && !nearest.cleared) {
+        this.tutorial.notifyNearGoldPortal();
+      }
+      for (const sw of this.sealWalls) {
+        if (!sw.active || sw.kind !== 'stage_seal' || sw.id.includes('-wing-')) continue;
+        if (Math.abs(sw.y - this.player.y) <= 3.5 && Math.hypot(sw.x - this.player.x, sw.z - this.player.z) <= 3.2) {
+          this.tutorial.notifySealBlocked();
+          break;
+        }
+      }
+
+      const gate1Done = !!this.interactables.find((x) => x.id === 'gate-1')?.cleared;
+      const gate2Done = !!this.interactables.find((x) => x.id === 'gate-2')?.cleared;
+      this.tutorial.tick(dt, {
+        stageIndex: this.state.stageIndex,
+        worldLoaded: this.worldLoaded,
+        checkpointId: this.currentCheckpoint?.id || 'start',
+        s1Done: gate1Done,
+        s2Done: gate2Done,
+      });
+      this.hud.updateTutorial(this._buildTutorialSnapshot(), this.state.lang);
+    }
     this.touchUI.update(this.player);
   }
 }
