@@ -458,6 +458,24 @@ export const WORLD_MAP_LAYOUT = {
       labelZh: '金色門 · NH₃（側翼包抄 Boss 殿）',
     },
   ],
+  // Topmost Summit Goal Arch opening (derived from COL_Goal_Arch_L/R/Top in world.glb:
+  // inner gap 6.984 m, height 6.30 m, floor y = 25.5, facing toward Grand Stair).
+  summitGoal: {
+    id: 'summit-goal',
+    kind: 'summit_portal',
+    x: -23.85,
+    y: 25.5,
+    z: -41.15,
+    nx: 0.8192,
+    nz: 0.5736,
+    visualWidth: 6.9,
+    visualHeight: 6.1,
+    visualYOffset: 0.0,
+    triggerRadius: 3.9,
+    promptRadius: 6.2,
+    labelEn: 'Summit Gate · Enter Open World',
+    labelZh: '頂端大門 · 前往大世界',
+  },
   sandboxStations: [
     {
       id: 'sb-quiz',

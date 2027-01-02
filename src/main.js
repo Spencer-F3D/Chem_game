@@ -75,6 +75,9 @@ class BondQuestApp {
     this.enemies = [];
     this.interactables = [];
     this.sealWalls = [];
+    this.summitPortal = null;
+    this.summitPortalUnlocked = false;
+    this.summitPortalTriggered = false;
     this.hitstopTimer = 0;
     this.tutorial = new TutorialGuide();
     this._prevGrounded = true;
@@ -97,6 +100,15 @@ class BondQuestApp {
       enemies: () => this.enemies,
       enemyModelLoaded: () => Boolean(this.assets.enemyGLTF),
       sealWalls: () => this.sealWalls.map((s) => ({ id: s.id, active: s.active, kind: s.kind })),
+      summitPortalUnlocked: () => this.summitPortalUnlocked,
+      summitPortal: () => (this.summitPortal
+        ? {
+            x: this.summitPortal.x,
+            y: this.summitPortal.y,
+            z: this.summitPortal.z,
+            visible: Boolean(this.summitPortal.visual?.root?.visible),
+          }
+        : null),
       camera: this.world.camera,
       worldLoaded: () => this.worldLoaded,
       isTouchMode: () => this.input.isTouchMode(),
@@ -351,6 +363,8 @@ class BondQuestApp {
 
     const backToTitle = () => {
       this._setFullscreenBlocked(false);
+      this.summitPortalUnlocked = false;
+      this.summitPortalTriggered = false;
       this.state.resetRun('title');
       this.input.setGameplayActive(false);
       this.touchUI.setVisible(false);
@@ -479,6 +493,7 @@ class BondQuestApp {
     this.enemies = [];
     this.interactables = [];
     this.sealWalls = [];
+    this.summitPortal = null;
 
     if (this.worldLoaded) {
       WORLD_MAP_LAYOUT.enemies.forEach((ed) => {
@@ -586,6 +601,24 @@ class BondQuestApp {
         });
       });
 
+      if (!this.state.isSandbox && WORLD_MAP_LAYOUT.summitGoal) {
+        const sg = WORLD_MAP_LAYOUT.summitGoal;
+        const sgVis = this.assets.createSealWallVisual({
+          width: sg.visualWidth,
+          height: sg.visualHeight,
+          visualWidth: sg.visualWidth,
+          visualHeight: sg.visualHeight,
+          yOffset: sg.visualYOffset ?? 0,
+          color: 0x10b981,
+          opacity: 0.46,
+        });
+        sgVis.root.position.set(sg.x, sg.y, sg.z);
+        sgVis.root.rotation.y = Math.atan2(sg.nx, sg.nz);
+        sgVis.root.visible = this.summitPortalUnlocked;
+        this.world.dynamicGroup.add(sgVis.root);
+        this.summitPortal = { ...sg, visual: sgVis };
+      }
+
       if (this.state.isSandbox) {
         WORLD_MAP_LAYOUT.sandboxStations.forEach((sb) => {
           const vis = this.assets.createInteractableVisual({ kind: sb.kind, color: sb.color });
@@ -651,9 +684,43 @@ class BondQuestApp {
         cleared: false,
       });
     });
+
+    if (!this.state.isSandbox) {
+      const sg = {
+        id: 'summit-goal',
+        kind: 'summit_portal',
+        x: 0,
+        y: 0,
+        z: -98.5,
+        nx: 0,
+        nz: 1,
+        visualWidth: 6.0,
+        visualHeight: 4.5,
+        visualYOffset: 0,
+        triggerRadius: 3.4,
+        promptRadius: 5.5,
+        labelEn: 'Summit Gate · Enter Open World',
+        labelZh: '頂端大門 · 前往大世界',
+      };
+      const sgVis = this.assets.createSealWallVisual({
+        width: sg.visualWidth,
+        height: sg.visualHeight,
+        visualWidth: sg.visualWidth,
+        visualHeight: sg.visualHeight,
+        yOffset: 0,
+        color: 0x10b981,
+        opacity: 0.46,
+      });
+      sgVis.root.position.set(sg.x, sg.y, sg.z);
+      sgVis.root.visible = this.summitPortalUnlocked;
+      this.world.dynamicGroup.add(sgVis.root);
+      this.summitPortal = { ...sg, visual: sgVis };
+    }
   }
 
   startRun(sandbox = false) {
+    this.summitPortalUnlocked = false;
+    this.summitPortalTriggered = false;
     this.state.resetRun('playing');
     this.state.isSandbox = sandbox;
     this._setupWorldEntities();
@@ -693,6 +760,7 @@ class BondQuestApp {
       interactables: this.interactables,
       checkpoints: WORLD_MAP_LAYOUT.checkpoints,
       worldLoaded: this.worldLoaded,
+      summitGoal: this.summitPortal,
     });
   }
 
@@ -796,6 +864,11 @@ class BondQuestApp {
   }
 
   _handleInteract(item) {
+    if (item.kind === 'summit_portal') {
+      this._enterSummitVictory();
+      return;
+    }
+
     if (item.mode === 'spawn_wave') {
       this._spawnSandboxWave();
       this.audio.click();
@@ -921,7 +994,8 @@ class BondQuestApp {
       this.state.stageIndex = stageIdx + 1;
       this.hud.showBanner(`${t(this.state.lang, 'bannerStageClear')} · ${t(this.state.lang, 'bannerBarrierDown')}`);
     } else {
-      // Stage 3 requires BOTH Gate 3 and Reward Chest
+      // Stage 3 requires BOTH Gate 3 and Reward Chest, then opens the Summit Gate
+      // so the player exits the quiz normally and ascends to the topmost door first.
       const s3Done = this.interactables
         .filter((x) => x.stageIndex === 2 && x.kind !== 'gold_portal')
         .every((x) => x.cleared);
@@ -934,20 +1008,41 @@ class BondQuestApp {
               if (s.visual) s.visual.root.visible = false;
               this.world.spawnBurst(s.x, s.y + 2.0, s.z, 0x22c55e, 24);
             });
+        } else {
+          this.world.setBarrierActive(STAGES[2].barrierId, false);
         }
+        this.summitPortalUnlocked = true;
         this.state.sandboxUnlocked = true;
         this.state.save();
-        this.state.mode = 'victory';
-        this._setFullscreenBlocked(false);
-        this.input.setGameplayActive(false);
-        this.touchUI.setVisible(false);
-        this.hud.updateEnemyBars([]);
-        this.overlays.applyLang(this.state.lang, this.state.muted);
-        this.overlays.show('victory', this.state);
+        if (this.summitPortal?.visual) {
+          this.summitPortal.visual.root.visible = true;
+          this.world.spawnBurst(this.summitPortal.x, this.summitPortal.y + 2.2, this.summitPortal.z, 0x34d399, 26);
+        }
+        this.hud.showBanner(t(this.state.lang, 'bannerSummitOpen'), 3.2);
       } else {
-        this.hud.showBanner(t(this.state.lang, 'objChest'));
+        const gateDone = this.interactables.find((x) => x.id === 'gate-3')?.cleared;
+        this.hud.showBanner(t(this.state.lang, gateDone ? 'objChest' : 'objGate'));
       }
     }
+  }
+
+  _enterSummitVictory() {
+    if (this.summitPortalTriggered || this.state.isSandbox) return;
+    this.summitPortalTriggered = true;
+    this.audio.stageClear();
+    if (this.summitPortal) {
+      this.world.spawnBurst(this.summitPortal.x, this.summitPortal.y + 2.2, this.summitPortal.z, 0x34d399, 28);
+      this.world.spawnBurst(this.summitPortal.x, this.summitPortal.y + 1.8, this.summitPortal.z, 0xfbbf24, 18);
+    }
+    this.state.sandboxUnlocked = true;
+    this.state.save();
+    this.state.mode = 'victory';
+    this._setFullscreenBlocked(false);
+    this.input.setGameplayActive(false);
+    this.touchUI.setVisible(false);
+    this.hud.updateEnemyBars([]);
+    this.overlays.applyLang(this.state.lang, this.state.muted);
+    this.overlays.show('victory', this.state);
   }
 
   _loop(now) {
@@ -978,6 +1073,9 @@ class BondQuestApp {
       if (sw.visual?.timeUniform) {
         sw.visual.timeUniform.value = this.world.envTime;
       }
+    }
+    if (this.summitPortal?.visual?.timeUniform && this.summitPortal.visual.root.visible) {
+      this.summitPortal.visual.timeUniform.value = this.world.envTime;
     }
     this.world.render();
     this.input.endFrame();
@@ -1246,6 +1344,20 @@ class BondQuestApp {
       }
     }
 
+    // Check if the unlocked topmost Summit Gate is reached to lead into the Open World
+    if (this.summitPortalUnlocked && !this.state.isSandbox && !this.summitPortalTriggered && this.summitPortal) {
+      const sp = this.summitPortal;
+      const dSp = Math.hypot(this.player.x - sp.x, this.player.z - sp.z);
+      const dySp = Math.abs(this.player.y - sp.y);
+      if (dSp <= sp.triggerRadius && dySp <= 2.6) {
+        this._enterSummitVictory();
+        return;
+      }
+      if (!nearest && dSp <= sp.promptRadius && dySp <= 3.0) {
+        nearest = sp;
+      }
+    }
+
     this.currentNearest = nearest;
     if (nearest && this.input.consumePress('KeyE')) {
       this._handleInteract(nearest);
@@ -1290,7 +1402,11 @@ class BondQuestApp {
       } else if (this.state.stageIndex === 2) {
         const gateDone = this.interactables.find((x) => x.id === 'gate-3')?.cleared;
         const chestDone = this.interactables.find((x) => x.id === 'chest-3')?.cleared;
-        objectiveText = !gateDone ? t(lang, 'objGate') : !chestDone ? t(lang, 'objChest') : '';
+        objectiveText = !gateDone
+          ? t(lang, 'objGate')
+          : !chestDone
+            ? t(lang, 'objChest')
+            : t(lang, 'objSummit');
       } else {
         objectiveText = t(lang, 'objGate');
       }

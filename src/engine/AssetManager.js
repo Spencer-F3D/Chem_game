@@ -517,6 +517,7 @@ export class AssetManager {
     }
 
     const isGold = color === 0xf59e0b;
+    const isEmerald = color === 0x10b981;
     const vw = visualWidth ?? width;
     const vh = visualHeight ?? height;
     const timeUniform = { value: 0 };
@@ -527,10 +528,10 @@ export class AssetManager {
       side: THREE.DoubleSide,
       uniforms: {
         uTime: timeUniform,
-        uColor: { value: new THREE.Color(isGold ? 0xf59e0b : 0xf43f5e) },
-        uHighlight: { value: new THREE.Color(isGold ? 0xffe8a3 : 0xfecdd3) },
-        uIsGold: { value: isGold ? 1.0 : 0.0 },
-        uOpacity: { value: Math.min(0.62, opacity + (isGold ? 0.14 : 0.08)) },
+        uColor: { value: new THREE.Color(isEmerald ? 0x10b981 : isGold ? 0xf59e0b : 0xf43f5e) },
+        uHighlight: { value: new THREE.Color(isEmerald ? 0xa7f3d0 : isGold ? 0xffe8a3 : 0xfecdd3) },
+        uIsGold: { value: isGold || isEmerald ? 1.0 : 0.0 },
+        uOpacity: { value: Math.min(0.66, opacity + (isEmerald ? 0.18 : isGold ? 0.14 : 0.08)) },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -575,7 +576,7 @@ export class AssetManager {
 
     // Subtle slim ground threshold rune bar (flush with floor, never bulky)
     const threshMat = new THREE.MeshBasicMaterial({
-      color: isGold ? 0xfcd34d : 0xfb7185,
+      color: isEmerald ? 0x6ee7b7 : isGold ? 0xfcd34d : 0xfb7185,
       transparent: true,
       opacity: 0.78,
       depthWrite: false,

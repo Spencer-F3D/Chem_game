@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.14.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.14.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -75,6 +75,9 @@
   - 由 `3D模型/角色/20270102-iron-knight-k7a4/deliverables/iron-knight.glb`（`v009`，`5,656,068 bytes`，16,272 tris，27 骨骼，7 種三層 PBR 材質與 19 張內嵌貼圖，原高 `1.65 m`）複製為 `public/assets/models/player.glb` 並更新 `manifest.json`。
   - `AssetManager.createGLBPlayerVisual()` 預設 `modelScale = 1.5`（視覺高度 **`2.48 m`**），同步等比放大接觸陰影、胸前揮劍光弧 VFX 與鏡頭 `CAMERA.pivotHeight = 1.85`／浮動數字高度；採 `SkeletonUtils.clone`、獨立材質複製（針對無 IBL 場景衰減高金屬度並支援衝刺／受擊／大招柔和光暈）、關閉蒙皮 `frustumCulled` 避免 `SkillF` 上挑裁剪。
   - `Player.js` 實作 `setVisual()` 非同步無縫替換、10 動作 `AnimationMixer` 狀態機（`Idle`/`Run`/`Jump`/`Dash`/`Hurt`/`Attack1`/`Attack2`/`Attack3`/`SkillQ`/`SkillF`），GLB 模式停用白盒果凍縮放，且標題畫面持續驅動 `Idle` 待機呼吸動作。
+- **Phase 2C.1（`v2.14.1`）— 寶箱完成後正常退出答題，改由頂端大門引導進入大世界**
+  - 修正完成第 3 關最後一項（`chest-3` 獎勵寶箱或 `gate-3`）時立即跳出 `victory` 結算並鎖死操作之問題：現在會正常關閉答題／點叉圖彈窗並回到 `'playing'` 模式，解除 `seal-boss-approach`／`seal-boss-summit`（及白盒版 `barrier-3`）封印。
+  - 依 `world.glb` `COL_Goal_Arch_L/R/Top` 實測內洞（`(-23.85, 25.5, -41.15)`、淨寬 `6.984m`、淨高 `6.30m`）配置翡翠綠羽化光幕 `summitGoal`（`0x10b981`），並同步整合進 `TutorialGuide.js` 第 4 階段清單（`summit_gate`）與相對鏡頭方向指南針；玩家沿大階梯走上頂端大門（觸發半徑 `3.9m` 或距離 `6.2m` 內按 `[E]`／點擊提示）後才顯示通關結算並引導進入大世界沙盒。
 
 ---
 

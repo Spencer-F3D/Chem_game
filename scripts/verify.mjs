@@ -280,6 +280,10 @@ test('world map asset: world.glb (glTF header), manifest.json, and CollisionGrid
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-2'));
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'gate-3'));
   assert.ok(WORLD_MAP_LAYOUT.stageInteractables.some((x) => x.id === 'chest-3'));
+  assert.ok(WORLD_MAP_LAYOUT.summitGoal, 'summitGoal portal missing from WORLD_MAP_LAYOUT');
+  assert.equal(WORLD_MAP_LAYOUT.summitGoal.kind, 'summit_portal');
+  assert.ok(WORLD_MAP_LAYOUT.summitGoal.y >= 25.0, 'summitGoal must sit on top of Summit Goal floor');
+  assert.ok(WORLD_MAP_LAYOUT.summitGoal.triggerRadius > 0 && WORLD_MAP_LAYOUT.summitGoal.promptRadius >= WORLD_MAP_LAYOUT.summitGoal.triggerRadius);
 
   // Oriented seal wall blocking, swept anti-tunneling dash guard & unlock behavior
   const testSeal = [{ id: 's1', x: 0, y: 0, z: 0, nx: 1, nz: 0, width: 5, height: 4, thickness: 0.4, active: true }];
@@ -573,6 +577,22 @@ test('TutorialGuide: 5-phase progression, action checklist, solo outpost/boss ha
   assert.equal(snap4.isSolo, true, 'CP4 boss sanctum must stay in solo mode');
   assert.equal(snap4.badgeKey, 'tutBadgeBoss');
   assert.equal(snap4.targetLabelKey, 'tutTargetGuard', 'boss room should guide to guards before boss');
+
+  // After clearing Boss room, Gate 3, and Reward Chest, guide compass should point to Summit Gate
+  const clearedEnemies = mockEnemies.map((e) => ({ ...e, alive: false }));
+  const clearedInteractables = mockInteractables.map((x) => ({ ...x, cleared: true }));
+  const snapSummit = guide.getSnapshot({
+    player: { x: 11.5, y: 21, z: -24.5 },
+    cameraYaw: 0,
+    enemies: clearedEnemies,
+    interactables: clearedInteractables,
+    checkpoints: WORLD_MAP_LAYOUT.checkpoints,
+    worldLoaded: true,
+    summitGoal: WORLD_MAP_LAYOUT.summitGoal,
+  });
+  assert.equal(snapSummit.targetLabelKey, 'tutTargetSummitGate', 'after chest-3, compass must point to Summit Gate');
+  assert.ok(snapSummit.compass && snapSummit.compass.dist > 10, 'summit gate compass should show distance');
+  assert.ok(snapSummit.steps.some((s) => s.id === 'summit_gate' && !s.done), 'summit_gate step must remain pending until reached');
 });
 
 // 14. Imported player.glb & 10-clip animation state machine checks

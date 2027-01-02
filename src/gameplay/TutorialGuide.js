@@ -269,6 +269,7 @@ export class TutorialGuide {
     interactables,
     checkpoints,
     worldLoaded,
+    summitGoal = null,
   }) {
     const countGroup = (predicate) => {
       const list = enemies.filter(predicate);
@@ -419,6 +420,7 @@ export class TutorialGuide {
         },
         { id: 's3_gate', labelKey: 'tutStepS3Gate', done: !!gate3?.cleared },
         { id: 's3_chest', labelKey: 'tutStepS3Chest', done: !!chest3?.cleared },
+        { id: 'summit_gate', labelKey: 'tutStepSummitGate', done: false },
       ];
       if (bossRoom.aliveList.length > 0) {
         const guards = bossRoom.aliveList.filter((e) => !e.isBoss);
@@ -435,6 +437,9 @@ export class TutorialGuide {
       } else if (chest3 && !chest3.cleared) {
         targetPos = chest3;
         targetLabelKey = 'tutTargetChest3';
+      } else if (summitGoal) {
+        targetPos = summitGoal;
+        targetLabelKey = 'tutTargetSummitGate';
       }
     }
 

@@ -1,10 +1,10 @@
-# 鍵界 Bond Quest V2（`v2.14.0`）
+# 鍵界 Bond Quest V2（`v2.14.1`）
 
 > 3D 化學鍵學習動作冒險遊戲（Vite + Three.js）。已正式匯入 **`world.glb` 立體 8 字多層方格關卡地圖**（源自 `stage-map v016`，含 `94` 組 `COL_*` 碰撞網格、空間雜湊三角網格物理、5 射線防穿模鏡頭、5 處檢查點與下落 `0.60s` 自然重生）、**`player.glb` 鐵罐頭騎士 Iron Knight 主角**（源自 `iron-knight-k7a4 v009`，`1.5×` 放大至 `2.48 m` 高、27 骨骼、7 種三層 PBR 材質與 10 組完整戰鬥／移動動作：`Idle`/`Run`/`Jump`/`Dash`/`Hurt`/`Attack1`/`Attack2`/`Attack3`/`SkillQ`/`SkillF`）與 **`enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪**（源自 `ruin-sentinel-r7k4 v006`，含 18 關節剛體骨架、9 張內嵌 PBR 貼圖與 8 種戰鬥／受擊／死亡動作：`Idle`/`Chase`/`Windup`/`Attack`/`Hurt`/`HurtQ`/`Die`/`DieF`）。主畫面採單一「開始遊戲」按鈕（按下後立即全螢幕與鎖定滑鼠）；每關須**先擊敗本關敵人才能答題，答完問題解除封印牆才能前行**；全部 **6 座琥珀金捷徑門**亦須答對純英文化學題才能通行。
 
 - **正式線上網址**：https://Spencer-F3D.github.io/Chem_game/
 - **GitHub Repository**：https://github.com/Spencer-F3D/Chem_game （分支 `main`；舊版 v1 已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag）
-- **目前版本**：**v2.14.0**（以 [`package.json`](package.json) 為準）
+- **目前版本**：**v2.14.1**（以 [`package.json`](package.json) 為準）
 - **關鍵文件**：
   - AI 代理操作守則：[`AGENTS.md`](AGENTS.md)
   - 開發路線圖與現況：[`PLAN.md`](PLAN.md)
@@ -56,7 +56,7 @@ npm run verify     # 執行全部自動化檢查（資料、純英文化學、�
 - **關卡進程**：
   - **Stage 1（離子平原）**：擊敗 2 隻紅色圓柱敵人 → 開啟第 1 關門 → 完成 `NaCl` 純英文多步驟化學分類題。
   - **Stage 2（共價階梯）**：跳躍平台＋擊敗 3 隻敵人 → 開啟第 2 關門 → 完成 `H₂O` 互動點叉圖。
-  - **Stage 3（金屬競技場）**：擊敗 2 隻小怪＋1 隻紅色圓柱 Boss → 開啟第 3 關門（`Fe` 金屬鍵分類）與獎勵寶箱（`NaCl` 離子點叉圖）→ 顯示通關結算。
+  - **Stage 3（金屬競技場／Boss 聖殿）**：擊敗小怪＋Boss → 開啟第 3 關門（`Fe` 金屬鍵分類）與獎勵寶箱（`NaCl` 離子點叉圖）→ 正常退出答題並解除通往頂端的封印，由指南針引導沿大階梯上行至最上方 **Summit Gate（`COL_Goal_Arch`）** 後才顯示通關結算並引導進入大世界沙盒。
   - **開放大世界沙盒**：通關後（或從主畫面直接進入）可無限生成訓練敵人，並於兩座實驗台自由切換練習全部 **67 種化合物**與 **15 個點叉圖**。
 
 ---
