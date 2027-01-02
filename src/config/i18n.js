@@ -6,7 +6,7 @@ export const UI_STRINGS = {
   en: {
     gameTitle: 'BOND QUEST V2',
     gameSubtitle: '3D Chemistry Action Adventure',
-    versionBadge: 'v2.11.0 · 3D MAP',
+    versionBadge: 'v2.12.0 · 3D MAP',
     startTutorial: 'Start Game',
     openSandbox: 'Open-World Sandbox',
     controlsTitle: 'Controls',
@@ -109,7 +109,7 @@ export const UI_STRINGS = {
   zh: {
     gameTitle: '鍵界 BOND QUEST V2',
     gameSubtitle: '3D 化學鍵動作冒險遊戲',
-    versionBadge: 'v2.11.0 · 3D 立體地圖',
+    versionBadge: 'v2.12.0 · 3D 立體地圖',
     startTutorial: '開始遊戲',
     openSandbox: '直接進入大世界沙盒',
     controlsTitle: '操作',
@@ -151,7 +151,7 @@ export const UI_STRINGS = {
     statAccuracy: '化學正確率',
     statMisconceptions: '迷思修正數',
     promptPrefix: '[E]',
-    lockedGateHint: '請先擊敗本關所有紅色圓柱敵人！',
+    lockedGateHint: '請先擊敗本關所有敵人！',
     lockedPortalEnemies: '請先擊敗本關敵人，才能開啟金色門答題！',
     promptGoldGate: '金色捷徑門 · 答題通行',
     bannerPortalOpen: '金色門已解鎖',

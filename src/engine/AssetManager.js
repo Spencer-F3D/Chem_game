@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildCollisionGrid, makeTriangle } from './CollisionGrid.js';
 
 export class AssetManager {
   constructor() {
     this.loader = new GLTFLoader();
     this.manifest = { player: null, enemy: null, boss: null, world: null };
+    this.enemyGLTF = null;
   }
 
   async loadManifest(url = './assets/models/manifest.json') {
@@ -154,7 +156,109 @@ export class AssetManager {
     windupRing.position.y = 0.035;
     root.add(windupRing);
 
-    return { root, cyl, cylMat, windupRingMat, height, radius };
+    return { root, cyl, cylMat, windupRingMat, height, radius, isGLB: false };
+  }
+
+  // Imported GLB Enemy (Ruin Sentinel, 18-joint rig, 8 animation clips)
+  createGLBEnemyVisual(gltf, { isBoss = false } = {}) {
+    const root = new THREE.Group();
+    const model = SkeletonUtils.clone(gltf.scene);
+    const matMap = new Map();
+    const flashMats = [];
+
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      // Keep animated Windup / DieF launches from popping out due to rest-pose bounds
+      obj.frustumCulled = false;
+
+      if (obj.material) {
+        const srcMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const nextMats = srcMats.map((src) => {
+          const isCore = src.name === 'Mat_CrimsonCore';
+          if (isCore) {
+            if (src.isMeshStandardMaterial) {
+              src.envMapIntensity = 0.85;
+            }
+            return src;
+          }
+          let cloned = matMap.get(src);
+          if (!cloned) {
+            cloned = src.clone();
+            if (cloned.isMeshStandardMaterial) {
+              cloned.envMapIntensity = 0.85;
+              flashMats.push({
+                mat: cloned,
+                baseColor: cloned.emissive ? cloned.emissive.getHex() : 0x000000,
+                baseIntensity: cloned.emissiveIntensity ?? 0,
+              });
+            }
+            matMap.set(src, cloned);
+          }
+          return cloned;
+        });
+        obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+      }
+    });
+
+    root.add(model);
+
+    const radius = isBoss ? 0.92 : 0.54;
+    const height = isBoss ? 2.6 : 1.75;
+
+    let shadowTex = null;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+      g.addColorStop(0, 'rgba(2, 6, 23, 0.58)');
+      g.addColorStop(0.45, 'rgba(2, 6, 23, 0.28)');
+      g.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      shadowTex = new THREE.CanvasTexture(c);
+    }
+
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: shadowTex ? 0xffffff : 0x020617,
+      map: shadowTex,
+      transparent: true,
+      opacity: shadowTex ? 0.85 : 0.34,
+      depthWrite: false,
+    });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(radius * 3.0, radius * 3.0), shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.02;
+    root.add(shadow);
+
+    const mixer = new THREE.AnimationMixer(model);
+    const clips = {};
+    (gltf.animations || []).forEach((c) => {
+      clips[c.name] = c;
+    });
+    const rootBone = model.getObjectByName('Root') || null;
+
+    return {
+      root,
+      model,
+      mixer,
+      clips,
+      rootBone,
+      flashMats,
+      clonedMaterials: [...matMap.values()],
+      shadow,
+      shadowMat,
+      shadowTex,
+      cyl: null,
+      cylMat: null,
+      windupRingMat: null,
+      height,
+      radius,
+      isGLB: true,
+    };
   }
 
   // Interactable Gate / Chest / Lab Console

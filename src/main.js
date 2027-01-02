@@ -88,6 +88,7 @@ class BondQuestApp {
       state: this.state,
       player: this.player,
       enemies: () => this.enemies,
+      enemyModelLoaded: () => Boolean(this.assets.enemyGLTF),
       sealWalls: () => this.sealWalls.map((s) => ({ id: s.id, active: s.active, kind: s.kind })),
       camera: this.world.camera,
       worldLoaded: () => this.worldLoaded,
@@ -159,22 +160,51 @@ class BondQuestApp {
 
   async _initWorldMap() {
     await this.assets.loadManifest();
-    if (!this.assets.manifest?.world) return;
-    const gltf = await this.assets.loadOptionalGLB(this.assets.manifest.world);
-    if (!gltf?.scene) return;
+    const [worldGltf, enemyGltf] = await Promise.all([
+      this.assets.manifest?.world ? this.assets.loadOptionalGLB(this.assets.manifest.world) : Promise.resolve(null),
+      this.assets.manifest?.enemy ? this.assets.loadOptionalGLB(this.assets.manifest.enemy) : Promise.resolve(null),
+    ]);
+    if (enemyGltf?.scene) {
+      this.assets.enemyGLTF = enemyGltf;
+    }
+    if (!worldGltf?.scene) {
+      if (this.assets.enemyGLTF) this._setupWorldEntities();
+      return;
+    }
 
-    const extracted = this.assets.extractCollisionGridFromGLTF(gltf.scene);
+    const extracted = this.assets.extractCollisionGridFromGLTF(worldGltf.scene);
     if (extracted.triangleCount === 0) return;
 
     this.collisionGrid = extracted.grid;
     this.worldLoaded = true;
-    this.world.setWorldGLTF(gltf.scene, WORLD_MAP_LAYOUT.checkpoints);
+    this.world.setWorldGLTF(worldGltf.scene, WORLD_MAP_LAYOUT.checkpoints);
     this.cameraRig.useWideOrbit = true;
     this.allColliders = [];
     this._setupWorldEntities();
 
     if (this.state.mode === 'playing') {
       this._resetPlayerToSpawn(this.state.isSandbox);
+    }
+  }
+
+  _createEnemyVisual(isBoss = false) {
+    if (!isBoss && this.assets.enemyGLTF) {
+      return this.assets.createGLBEnemyVisual(this.assets.enemyGLTF, { isBoss: false });
+    }
+    return this.assets.createEnemyVisual({ isBoss });
+  }
+
+  _disposeDynamicEnemies() {
+    for (const e of this.enemies) {
+      if (e.visual?.mixer) {
+        e.visual.mixer.stopAllAction();
+        e.visual.mixer.uncacheRoot(e.visual.model);
+      }
+      if (Array.isArray(e.visual?.clonedMaterials)) {
+        e.visual.clonedMaterials.forEach((m) => m?.dispose?.());
+      }
+      if (e.visual?.shadowMat) e.visual.shadowMat.dispose();
+      if (e.visual?.shadowTex) e.visual.shadowTex.dispose();
     }
   }
 
@@ -412,6 +442,7 @@ class BondQuestApp {
   }
 
   _setupWorldEntities() {
+    this._disposeDynamicEnemies();
     this.world.dynamicGroup.clear();
     this.enemies = [];
     this.interactables = [];
@@ -419,7 +450,7 @@ class BondQuestApp {
 
     if (this.worldLoaded) {
       WORLD_MAP_LAYOUT.enemies.forEach((ed) => {
-        const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
+        const vis = this._createEnemyVisual(ed.isBoss);
         this.world.dynamicGroup.add(vis.root);
         const enemy = new Enemy(ed, vis);
         enemy.stageIndex = ed.stageIndex;
@@ -544,7 +575,7 @@ class BondQuestApp {
     // Legacy whitebox fallback
     STAGES.forEach((st, stIdx) => {
       st.enemies.forEach((ed) => {
-        const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
+        const vis = this._createEnemyVisual(ed.isBoss);
         this.world.dynamicGroup.add(vis.root);
         const enemy = new Enemy(ed, vis);
         enemy.stageIndex = stIdx;
@@ -643,8 +674,11 @@ class BondQuestApp {
           { id: `sb-boss-${Date.now()}`, x: 0, y: 0, z: -114, hp: 160, isBoss: true },
         ];
     spots.forEach((ed) => {
-      const vis = this.assets.createEnemyVisual({ isBoss: ed.isBoss });
+      const vis = this._createEnemyVisual(ed.isBoss);
       this.world.dynamicGroup.add(vis.root);
+      if (this.worldLoaded) {
+        this.world.applyAtmosphereToObject(vis.root, { rimStrength: 0.34, sssStrength: 0.1 });
+      }
       const enemy = new Enemy(ed, vis);
       enemy.stageIndex = -1;
       this.enemies.push(enemy);
@@ -894,8 +928,8 @@ class BondQuestApp {
     requestAnimationFrame((n) => this._loop(n));
   }
 
-  _damageEnemy(e, dmg, kx, kz, { burstColor = 0x38bdf8, burstCount = 7, textColor = '#f8fafc', energyGain = 0 } = {}) {
-    const killed = e.takeDamage(dmg, kx, kz);
+  _damageEnemy(e, dmg, kx, kz, { burstColor = 0x38bdf8, burstCount = 7, textColor = '#f8fafc', energyGain = 0, hitType = 'normal' } = {}) {
+    const killed = e.takeDamage(dmg, kx, kz, hitType);
     this.state.bumpCombo();
     this.state.addScore(SCORING.hit);
     if (energyGain > 0) this.player.addEnergy(energyGain);
@@ -929,7 +963,7 @@ class BondQuestApp {
     }
   }
 
-  _applyRadialCast(cast, { ringColor, burstColor, textColor, hitstop, shake, knockMul = 1 }) {
+  _applyRadialCast(cast, { ringColor, burstColor, textColor, hitstop, shake, knockMul = 1, hitType = 'skill' }) {
     this.world.spawnShockwave(this.player.x, this.player.y + 0.14, this.player.z, cast.radius, ringColor, 0.44);
     this.world.spawnBurst(this.player.x, this.player.y + 0.8, this.player.z, ringColor, 14);
     let hitAny = false;
@@ -945,7 +979,7 @@ class BondQuestApp {
       const kx = dist > 0.01 ? (dx / dist) * knockMul : 0;
       const kz = dist > 0.01 ? (dz / dist) * knockMul : 1;
       const dmg = cast.damage + this.state.combo * 2;
-      this._damageEnemy(e, dmg, kx, kz, { burstColor, burstCount: 12, textColor });
+      this._damageEnemy(e, dmg, kx, kz, { burstColor, burstCount: 12, textColor, hitType });
     }
 
     if (hitAny) {
@@ -1056,6 +1090,7 @@ class BondQuestApp {
         hitstop: 0.05,
         shake: 0.32,
         knockMul: 1.3,
+        hitType: 'skill',
       });
     }
 
@@ -1069,15 +1104,19 @@ class BondQuestApp {
         hitstop: 0.075,
         shake: 0.55,
         knockMul: 1.7,
+        hitType: 'ult',
       });
       const pScr = this._projectToScreen(this.player.x, this.player.y + 1.9, this.player.z);
       this.hud.spawnFloatingText(pScr.x, pScr.y, `+${ultCast.heal} HP`, '#22c55e');
     }
 
-    // Update enemies & actor-actor separation
+    // Update enemies & actor-actor separation (also advance death clips on defeated GLB sentinels)
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
-      if (!e.alive) continue;
+      if (!e.alive) {
+        e.updateDeath(dt);
+        continue;
+      }
       const strike = e.update(dt, this.player, this.allColliders, this.collisionGrid);
       if (strike && this.player.takeDamage(strike.damage, strike.nx, strike.nz)) {
         this.audio.hurt();

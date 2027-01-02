@@ -381,7 +381,99 @@ test('fullscreen enforcement: manifest.webmanifest landscape, guard modal, safe 
   assert.equal(shouldEnforceFullscreen(), false);
 });
 
-// 12. Version sync check
+// 12. Imported enemy.glb & 8-clip animation state machine checks
+test('enemy model asset: enemy.glb (glTF header), manifest.json, and GLB Enemy animation/root-motion lifecycle', () => {
+  const enemyPath = path.join(ROOT, 'site', 'assets', 'models', 'enemy.glb');
+  assert.ok(existsSync(enemyPath), 'site/assets/models/enemy.glb missing');
+  const buf = readFileSync(enemyPath);
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'glTF', 'enemy.glb must start with glTF magic header');
+  assert.ok(buf.length > 500000, 'enemy.glb unexpectedly small');
+
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'site', 'assets', 'models', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.enemy, './assets/models/enemy.glb');
+
+  const mkAction = () => ({
+    setLoop() {},
+    setEffectiveTimeScale() {},
+    setEffectiveWeight() {},
+    reset() {},
+    play() {},
+    stop() {},
+    crossFadeTo() {},
+    clampWhenFinished: false,
+    enabled: false,
+  });
+  const clipNames = {
+    Idle: { duration: 2.4 },
+    Chase: { duration: 1.2 },
+    Windup: { duration: 0.75 },
+    Attack: { duration: 0.65 },
+    Hurt: { duration: 1.0 },
+    HurtQ: { duration: 2.0 },
+    Die: { duration: 1.25 },
+    DieF: { duration: 1.65 },
+  };
+  const rootBone = {
+    position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    quaternion: { identity() {} },
+  };
+  const actions = new Map();
+  const mkGlbEnemyVisual = () => ({
+    root: { position: { set() {} }, rotation: { y: 0 }, visible: true },
+    model: {},
+    mixer: {
+      clipAction(clip) {
+        if (!actions.has(clip)) actions.set(clip, mkAction());
+        return actions.get(clip);
+      },
+      update() {},
+      stopAllAction() {},
+      uncacheRoot() {},
+    },
+    clips: clipNames,
+    rootBone,
+    flashMats: [],
+    shadowMat: { opacity: 0.36 },
+    height: 1.75,
+    radius: 0.54,
+    isGLB: true,
+  });
+
+  const e = new Enemy({ id: 'g1', x: 0, z: 0, hp: 100, isBoss: false }, mkGlbEnemyVisual());
+  assert.equal(e.isGLB, true);
+  assert.equal(e.activeAnim, 'Idle');
+
+  // Normal hit triggers Hurt without duplicate velocity knockback
+  e.takeDamage(20, 0, -1, 'normal');
+  assert.equal(e.state, 'hurt');
+  assert.equal(e.activeAnim, 'Hurt');
+  assert.equal(e.vx, 0);
+  assert.equal(e.vz, 0);
+
+  // Simulate Root Motion backward step committed on Q-skill re-stagger
+  e.rotY = 0; // facing +Z, Root.z = -0.38 -> world z -= 0.38
+  rootBone.position.z = -0.38;
+  e.takeDamage(25, 0, -1, 'skill');
+  assert.equal(e.state, 'hurt_q');
+  assert.equal(e.activeAnim, 'HurtQ');
+  assert.ok(Math.abs(e.z - (-0.38)) < 1e-4, `expected Root motion commit z=-0.38, got ${e.z}`);
+  assert.equal(rootBone.position.z, 0, 'rootBone must reset after commit');
+
+  // Lethal Ultimate triggers DieF, stays visible until deathHoldDuration passes
+  const killed = e.takeDamage(200, 0, -1, 'ult');
+  assert.equal(killed, true);
+  assert.equal(e.alive, false);
+  assert.equal(e.state, 'dying');
+  assert.equal(e.activeAnim, 'DieF');
+  assert.equal(e.mesh.visible, true);
+  e.updateDeath(0.5);
+  assert.equal(e.mesh.visible, true);
+  e.updateDeath(3.0);
+  assert.equal(e.mesh.visible, false);
+  assert.equal(e.state, 'dead');
+});
+
+// 13. Version sync check
 test('version sync: package.json, constants.js, site/version.json, README.md, AGENTS.md match', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const verJson = JSON.parse(readFileSync(path.join(ROOT, 'site', 'version.json'), 'utf8'));
