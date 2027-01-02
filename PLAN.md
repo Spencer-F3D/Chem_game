@@ -1,7 +1,7 @@
 # Bond Quest V2 — 開發路線圖與進度紀錄
 
 > 目標：於 `C:\Users\user\Desktop\bond-quest_V2` 打造高品質 3D 化學鍵學習動作冒險遊戲，持續沿用 `Spencer-F3D/Chem_game` 的 Git 與 GitHub Pages 自動發佈管線。
-> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.13.1**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
+> 最新版本號一律以 [`package.json`](package.json) 為準（目前 **v2.14.0**）；舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 
 ---
 
@@ -67,8 +67,11 @@
   - 由 `3D模型/敵人/20270102-ruin-sentinel-r7k4/deliverables/ruin-sentinel.glb`（`v006`，`2,830,076 bytes`，9,276 tris，18 關節剛體骨架，9 張內嵌 PBR 貼圖）複製為 `public/assets/models/enemy.glb` 並更新 `manifest.json`（Boss 仍保留白盒紅柱金冠，玩家仍保留藍方塊）。
   - `AssetManager.createGLBEnemyVisual()` 預設 `modelScale = 1.45`（高 **`2.54 m`**，達主角 `1.65 m` 之 **`1.54×`**；碰撞半徑 `0.78 m`、`strikeDist = 2.35 m`）；採 `SkeletonUtils.clone` 複製骨架並依實例獨立複製非發光材質（保留 `Mat_CrimsonCore` 紅光並支援獨立受擊閃白），關閉蒙皮 `frustumCulled` 避免 `DieF` 擊飛消失。
   - `Enemy.js` 實作完整 8 動作狀態機（`Idle`、`Chase`、`Windup`、`Attack` `t ≈ 0.15s` 命中、`Hurt` 退 1 步、`HurtQ` Q 技退 3 步、`Die` 一般死亡、`DieF` F 技擊飛死亡），`Root` 位移提交與接觸陰影皆依 `modelScale` 精準等比換算（避免重複物理擊退與瞬移回彈），以及 `updateDeath(dt)` 倒地播放完後自動隱藏。
+- **Phase 2C（`v2.13.0`）— 5 階段互動新手教程、方向距離指引與獨立實戰／Boss 試煉（`TutorialGuide.js`）**
+  - 新增獨立模組 `src/gameplay/TutorialGuide.js`（零 DOM 依賴），將 `world.glb` 5 處檢查點規劃為：教學 1（CP0 起點基礎操作）→ 教學 2（CP1 打小怪＋`NaCl` 分類題）→ 教學 3（CP2 `Q`/`F` 技能大招＋`H₂O` 點叉圖）→ 獨立實戰關（CP3 前哨 4 名守衛由玩家獨自清場）→ 最終 Boss 決戰（CP4 聖殿由玩家獨自迎戰護衛與 Boss 並完成第 3 關門與寶箱）。
+  - 新增左側互動教學清單卡（`#tutorialCard`，可按 `H` 或按鈕收合，自動偵測移動／轉視角／跳躍／衝刺／普攻／技能／大招即時打勾）、相對鏡頭方位箭頭與高低層距離指引（`computeRelativeCompass`），以及 12 種以上情境動態提示條（`#coachTip`，支援 EN/繁中與 PC/觸控雙模式文案）。
 
-- **Phase 2B.2（`v2.13.1`）— 正式主角模型掛載、`1.5×` 縮放與 10 動作狀態機（`player.glb` 鐵罐頭騎士 Iron Knight）**
+- **Phase 2B.2（`v2.14.0`）— 正式主角模型掛載、`1.5×` 縮放與 10 動作狀態機（`player.glb` 鐵罐頭騎士 Iron Knight）**
   - 由 `3D模型/角色/20270102-iron-knight-k7a4/deliverables/iron-knight.glb`（`v009`，`5,656,068 bytes`，16,272 tris，27 骨骼，7 種三層 PBR 材質與 19 張內嵌貼圖，原高 `1.65 m`）複製為 `public/assets/models/player.glb` 並更新 `manifest.json`。
   - `AssetManager.createGLBPlayerVisual()` 預設 `modelScale = 1.5`（視覺高度 **`2.48 m`**），同步等比放大接觸陰影、胸前揮劍光弧 VFX 與鏡頭 `CAMERA.pivotHeight = 1.85`／浮動數字高度；採 `SkeletonUtils.clone`、獨立材質複製（針對無 IBL 場景衰減高金屬度並支援衝刺／受擊／大招柔和光暈）、關閉蒙皮 `frustumCulled` 避免 `SkillF` 上挑裁剪。
   - `Player.js` 實作 `setVisual()` 非同步無縫替換、10 動作 `AnimationMixer` 狀態機（`Idle`/`Run`/`Jump`/`Dash`/`Hurt`/`Attack1`/`Attack2`/`Attack3`/`SkillQ`/`SkillF`），GLB 模式停用白盒果凍縮放，且標題畫面持續驅動 `Idle` 待機呼吸動作。

@@ -77,6 +77,186 @@ body {
   gap: 16px;
 }
 
+.tutorial-card {
+  position: fixed;
+  left: calc(20px + env(safe-area-inset-left));
+  top: calc(176px + env(safe-area-inset-top));
+  width: 304px;
+  max-width: calc(100vw - 40px);
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 12;
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.tutorial-card.is-solo {
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
+.tutorial-card.is-collapsed {
+  width: auto;
+  padding: 7px 11px;
+}
+
+.tut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tut-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.tut-badge {
+  white-space: nowrap;
+}
+
+.tutorial-card.is-solo .tut-badge {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
+.tut-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-tut-toggle {
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tut-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tut-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.tut-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tut-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+
+.tut-step.done {
+  color: #86efac;
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
+.tut-check {
+  flex: 0 0 14px;
+  font-weight: 700;
+  color: var(--ionic);
+}
+
+.tut-step.done .tut-check {
+  color: var(--success);
+}
+
+.tut-prog {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.tut-compass {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: #bae6fd;
+}
+
+.tut-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.tutorial-card.is-solo .tut-arrow {
+  background: rgba(251, 191, 36, 0.2);
+  border-color: rgba(251, 191, 36, 0.48);
+  color: #fef3c7;
+}
+
+.tut-compass-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tut-compass-dist {
+  font-weight: 700;
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.coach-tip {
+  position: fixed;
+  bottom: calc(106px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 36px));
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  color: #fef3c7;
+  padding: 9px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  z-index: 15;
+  pointer-events: none;
+}
+
 .hud-panel {
   background: var(--bg-glass);
   border: 1px solid var(--border);
@@ -1770,5 +1950,44 @@ body.is-touch .opt-key {
     top: 20%;
     font-size: 12px;
     padding: 6px 14px;
+  }
+
+  .tutorial-card {
+    left: calc(12px + env(safe-area-inset-left));
+    top: calc(108px + env(safe-area-inset-top));
+    width: 220px;
+    padding: 6px 9px;
+    gap: 4px;
+  }
+
+  .tut-note {
+    display: none;
+  }
+
+  .tut-title {
+    font-size: 11px;
+  }
+
+  .tut-step {
+    font-size: 10.5px;
+    gap: 5px;
+  }
+
+  .tut-compass {
+    font-size: 10px;
+    padding-top: 4px;
+  }
+
+  .tut-arrow {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
+
+  .coach-tip {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: min(360px, calc(100vw - 24px));
+    padding: 6px 12px;
+    font-size: 11px;
   }
 }

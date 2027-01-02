@@ -1,6 +1,6 @@
 # AGENTS.md — 鍵界 Bond Quest V2 代理操作守則
 
-> 本專案現行版本：**v2.13.1**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`public/assets/models/player.glb` 鐵罐頭騎士 Iron Knight 主角〔`1.5×` 縮放至 `2.48 m` 高、27 骨骼、`SkeletonUtils.clone` 實例複製、10 動作 `AnimationMixer` 狀態機〕與 `public/assets/models/enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪〔18 關節剛體骨架、`SkeletonUtils.clone` 實例複製、8 動作 `AnimationMixer` 狀態機〕、`EnvironmentArt.js` 邊緣倒角與三層程序化材質（石材／玄武岩／拉絲金屬／切面晶體）、不規則雕鑿巨石障礙物與 3 秒進平台散霧效果、`CollisionGrid` 掃掠防穿牆物理、無縫護邊缺口銜接、5 道主路封印牆（含 `CP3` 第 3 關前哨與隱形物理側翼）、6 座內嵌流動光幕之答題金色捷徑門、手機觸控與跨平台強制全螢幕＋橫屏鎖定）。
+> 本專案現行版本：**v2.14.0**（以 `package.json` 的 `version` 為唯一準據；Vite + Three.js 3D 重建版，已內建 `TutorialGuide.js` 5 階段互動新手教程＋方向距離指引＋情境動態提示〔前 3 區手把手教學，第 3 關前哨與 Boss 聖殿交由玩家獨立實戰〕，並匯入 `public/assets/models/world.glb` 立體 8 字關卡地圖、`public/assets/models/player.glb` 鐵罐頭騎士 Iron Knight 主角〔`1.5×` 縮放至 `2.48 m` 高、27 骨骼、`SkeletonUtils.clone` 實例複製、10 動作 `AnimationMixer` 狀態機〕與 `public/assets/models/enemy.glb` 試煉石甲哨兵 Ruin Sentinel 小怪〔18 關節剛體骨架、`SkeletonUtils.clone` 實例複製、8 動作 `AnimationMixer` 狀態機〕、`EnvironmentArt.js` 邊緣倒角與三層程序化材質（石材／玄武岩／拉絲金屬／切面晶體）、不規則雕鑿巨石障礙物與 3 秒進平台散霧效果、`CollisionGrid` 掃掠防穿牆物理、無縫護邊缺口銜接、5 道主路封印牆（含 `CP3` 第 3 關前哨與隱形物理側翼）、6 座內嵌流動光幕之答題金色捷徑門、手機觸控與跨平台強制全螢幕＋橫屏鎖定）。
 > 舊版 v1（`v0.2.1`）已封存於 `legacy-v1` 分支與 `v0.2.1-legacy` tag。
 > 本文件為專案主操作手冊；若任務涉及 `3D模型/` 子工作區，須一併遵守 [`3D模型/AGENTS.md`](3D模型/AGENTS.md)。
 
@@ -38,7 +38,7 @@
 | 遊戲常數與外殼語言 | `src/config/constants.js`, `src/config/i18n.js` | 物理／戰鬥／鏡頭／計分參數；**僅 UI 外殼** EN/繁中字串 |
 | 化學資料與關卡 | `src/data/chemistry.js`, `src/data/stages.js` | 67 化合物（23/27/17）、15 點叉圖、14 術語、`GIANT_IDS`；3 關教程與沙盒配置 |
 | 3D 引擎與物理 | `src/engine/AssetManager.js`, `WorldScene.js`, `EnvironmentArt.js`, `Physics.js`, `CollisionGrid.js`, `CameraRig.js`, `Input.js`, `Audio.js`, `Fullscreen.js` | GLTFLoader 與白盒模型、場景與特效、清晨雲海／分區霧氣／遺跡美術、無 DOM 純數學碰撞、鏡頭、鍵鼠／觸控輸入、WebAudio 音效、跨平台全螢幕強制防護 |
-| 玩法邏輯 | `src/gameplay/Player.js`, `Enemy.js`, `QuizEngine.js`, `DotCrossEngine.js`, `GameState.js` | 移動／跳躍／衝刺／普攻／技能／大招、敵人 AI、純英文分類測驗、互動點叉圖、分數與存檔 |
+| 玩法邏輯 | `src/gameplay/Player.js`, `Enemy.js`, `QuizEngine.js`, `DotCrossEngine.js`, `GameState.js`, `TutorialGuide.js` | 移動／跳躍／衝刺／普攻／技能／大招、敵人 AI、純英文分類測驗、互動點叉圖、分數與存檔、5 階段新手教程與方向指引 |
 | 跨裝置 UI 與樣式 | `src/ui/HudUI.js`, `OverlayUI.js`, `QuizModal.js`, `DotCrossModal.js`, `TouchControlsUI.js`, `src/styles/main.css` | HUD（含池化敵人血條）、技能欄、手機多點觸控虛擬搖桿與動作鈕、主畫面／暫停／結算、純英文化學彈窗與直橫屏 RWD |
 | 主迴圈整合 | `src/main.js` | 場景、物理、戰鬥、互動、UI 整合與 `window.__bqV2` QA hook |
 | 建置與守門 | `scripts/postbuild.mjs`, `scripts/verify.mjs` | 寫入 `site/version.json` 與 `.nojekyll`；全部自動化驗證 |

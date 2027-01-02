@@ -49,10 +49,24 @@ export class HudUI {
       ultEnergyFill: document.getElementById('ultEnergyFill'),
       ultStatus: document.getElementById('ultStatus'),
       slotUlt: document.getElementById('slotUlt'),
+      tutorialCard: document.getElementById('tutorialCard'),
+      tutBadge: document.getElementById('tutBadge'),
+      tutTitle: document.getElementById('tutTitle'),
+      tutBody: document.getElementById('tutBody'),
+      tutNote: document.getElementById('tutNote'),
+      tutSteps: document.getElementById('tutSteps'),
+      tutCompass: document.getElementById('tutCompass'),
+      tutCompassArrow: document.getElementById('tutCompassArrow'),
+      tutCompassText: document.getElementById('tutCompassText'),
+      tutCompassDist: document.getElementById('tutCompassDist'),
+      btnTutToggle: document.getElementById('btnTutToggle'),
+      coachTip: document.getElementById('coachTip'),
     };
     this.bannerTimer = 0;
     this._enemyBarPool = [];
     this._touchMode = false;
+    this._lastTutSig = '';
+    this._lastCoachId = '';
   }
 
   setTouchMode(isTouch) {
@@ -140,6 +154,86 @@ export class HudUI {
     div.style.color = color;
     this.el.floating.appendChild(div);
     setTimeout(() => div.remove(), 660);
+  }
+
+  _resolveKey(lang, baseKey) {
+    if (this._touchMode) {
+      const touchKey = `${baseKey}Touch`;
+      const val = t(lang, touchKey);
+      if (val !== touchKey) return val;
+    }
+    return t(lang, baseKey);
+  }
+
+  updateTutorial(snapshot, lang) {
+    if (!this.el.tutorialCard) return;
+    if (!snapshot) {
+      this.el.tutorialCard.classList.add('hidden');
+      if (this.el.coachTip) this.el.coachTip.classList.add('hidden');
+      return;
+    }
+
+    this.el.tutorialCard.classList.remove('hidden');
+    this.el.tutorialCard.classList.toggle('is-solo', !!snapshot.isSolo);
+    this.el.tutorialCard.classList.toggle('is-collapsed', !!snapshot.collapsed);
+
+    if (this.el.btnTutToggle) {
+      const toggleKey = snapshot.collapsed ? 'tutToggleShow' : 'tutToggleHide';
+      this.el.btnTutToggle.textContent = this._resolveKey(lang, toggleKey);
+    }
+
+    if (this.el.tutBody) {
+      this.el.tutBody.classList.toggle('hidden', !!snapshot.collapsed);
+    }
+
+    const sig = `${lang}|${this._touchMode ? 1 : 0}|${snapshot.phaseIndex}|${snapshot.badgeKey}|${snapshot.collapsed ? 1 : 0}|${snapshot.steps
+      .map((s) => `${s.id}:${s.done ? 1 : 0}:${s.progress || ''}`)
+      .join(',')}`;
+
+    if (sig !== this._lastTutSig) {
+      this._lastTutSig = sig;
+      this.el.tutBadge.textContent = t(lang, snapshot.badgeKey);
+      this.el.tutTitle.textContent = t(lang, snapshot.titleKey);
+      this.el.tutNote.textContent = t(lang, snapshot.noteKey);
+
+      this.el.tutSteps.innerHTML = snapshot.steps
+        .map((s) => {
+          const lbl = this._resolveKey(lang, s.labelKey);
+          const prog = s.progress ? ` <span class="tut-prog mono">(${s.progress})</span>` : '';
+          const icon = s.done ? '✓' : '○';
+          return `<li class="tut-step${s.done ? ' done' : ''}"><span class="tut-check mono">${icon}</span><span>${lbl}${prog}</span></li>`;
+        })
+        .join('');
+    }
+
+    if (snapshot.compass && !snapshot.collapsed) {
+      this.el.tutCompass.classList.remove('hidden');
+      const elevStr =
+        snapshot.compass.elev === 'up'
+          ? ` · ▲ ${t(lang, 'elevUp')}`
+          : snapshot.compass.elev === 'down'
+            ? ` · ▼ ${t(lang, 'elevDown')}`
+            : '';
+      this.el.tutCompassArrow.textContent = snapshot.compass.arrow;
+      this.el.tutCompassText.textContent = `${t(lang, snapshot.compass.dirKey)} · ${t(lang, snapshot.targetLabelKey)}${elevStr}`;
+      this.el.tutCompassDist.textContent = `${snapshot.compass.dist}m`;
+    } else if (this.el.tutCompass) {
+      this.el.tutCompass.classList.add('hidden');
+    }
+
+    if (this.el.coachTip) {
+      if (snapshot.activeTip) {
+        const tipSig = `${lang}|${this._touchMode ? 1 : 0}|${snapshot.activeTip.id}`;
+        if (tipSig !== this._lastCoachId) {
+          this._lastCoachId = tipSig;
+          this.el.coachTip.textContent = this._resolveKey(lang, snapshot.activeTip.textKey);
+        }
+        this.el.coachTip.classList.remove('hidden');
+      } else {
+        this._lastCoachId = '';
+        this.el.coachTip.classList.add('hidden');
+      }
+    }
   }
 
   update(dt, { state, player, objectiveText, interactText, interactLocked, pointerLocked }) {
